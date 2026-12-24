@@ -1,6 +1,6 @@
 # Pulser (`E2-MP Spiking v5`) — Thinking Atom (`思考原子`)
 
-**[English](README.md) | [中文](README_zh.md) | [Painless Reproduction Guide](REPRODUCE.md) | [Data & License Audit](DATA_AND_LICENSE_AUDIT.md)**
+**[English](README.md) | [中文](README_zh.md) | [Architecture & Principles](ARCHITECTURE.md) | [Painless Reproduction Guide](REPRODUCE.md) | [Data & License Audit](DATA_AND_LICENSE_AUDIT.md)**
 
 > **Pulser** (our neuromorphic alternative to the **Transformer**): a 335M pure hard-spiking (`0/1` ALIF) cortical-column language model with constant `1.31 MB` $O(1)$ Delta-Rule fast-weight memory — **ZERO Self-Attention, ZERO KV Cache**.
 
@@ -24,6 +24,12 @@ Where a **Transformer** mixes sequence context with dense $O(L^2)$ Self-Attentio
 | **Streaming Cost** | Slows down & grows with turns | **Constant $O(1)$ speed & `1.31 MB` state** across turns |
 
 > **Originality Note**: To the best of the author's knowledge, this repository is the **first public end-to-end working implementation** of the **Pulser** mechanism — coupling multi-layer hard `0/1` ALIF spiking cortical columns (via fused whole-sequence Triton kernels) with multi-bank, multi-timescale Delta-Rule fast-weight memory (`M`) and direct lexical copy (`z_copy`) to train and serve a zero-Self-Attention language model through pretraining (`14.55B` tokens), zero-bleed single-dialogue SFT, and verifiable RLVR on a single workstation GPU. It builds upon foundational work in spiking neural networks (ALIF / surrogate gradients) and fast-weight linear memory (Delta Rule), contributing this coupled architecture, its fused kernels, and a fully reproducible empirical baseline.
+
+### Architecture Diagram & Core Principles
+
+![Pulser Architecture](assets/pulser_architecture.svg)
+
+*For the full mathematical derivation (ALIF discrete microstep equations, surrogate-gradient BPTT, Delta-Rule in-place overwrite dynamics, `M_topic`, `z_copy`, fused Triton scan kernels, and zero-bleed SFT theory), see **[ARCHITECTURE.md](ARCHITECTURE.md)**.*
 
 ### Key Architectural Properties
 - **335,446,819 parameters** (`62.9M` tied `SmolLM2` 49,152 BPE embeddings + `272.5M` pure spiking backbone).
@@ -74,7 +80,9 @@ Trained on a single 48 GB GPU (`14.55B` English + Python tokens across Stage 1 +
 
 *Despite seeing only `0.36%` of SmolLM2-360M's token count and having zero Self-Attention, E2-MP Spiking v5 outperforms SmolLM2-360M substantially on blind multi-hop fast-weight recall (`mhCE 0.75 / EM 47.0%` vs `1.22 / 25.8%`).*
 
-### 2.1.1 Verified Training Curves (Logged Blind Milestones, Nats)
+### 2.1.1 Verified Training & Loss Curves (67 Logged Blind Milestones, Nats)
+
+![Pulser Training Curves](assets/pulser_training_curves.svg)
 
 **Pretraining & Deep Cooldown Trajectory (`3.77B → 14.55B` tokens, `~26,200 tok/s` sustained)**
 
@@ -130,7 +138,90 @@ Packing multiple unrelated dialogues into a single `2048`-token window without r
 | Honest Abstention (Dim 8) | `2/2` | `1/2` | **`2/2 (100%)`** |
 | Clean EOS Stop Rate (Dim 9) | `90.6%` | `87.5%` | **`100.0% (32/32)`** |
 
-### 2.3 Known Honest Limitations
+### 2.3 Real Showcase Outputs (Verbatim Logs from `SFT v2`, Apache-2.0 Clean)
+
+All examples below are **unmodified, real outputs** produced by the 335M zero-Attention Pulser (`MODEL_v5_sft_v2_best.pt`, greedy decoding `T = 0.0`):
+
+#### 1. World Knowledge (`direct` mode)
+> **User:** `Who is Bill Gates?`  
+> **Pulser:** Bill Gates is an American business magnate, investor, and philanthropist. He is the founder and chairman of Microsoft, which is one of the largest and most successful companies in the world.
+
+> **User:** `Explain briefly why the sky appears blue.`  
+> **Pulser:** The sky appears blue because of the scattering of light by molecules in the atmosphere. Blue light is scattered more than other colors because it travels in shorter, smaller waves.
+
+#### 2. Structured Instruction Following & Logic (`direct` mode)
+> **User:** `Return a JSON object with keys 'city' and 'country' for Tokyo.`  
+> **Pulser:**
+> ```json
+> {"city": "Tokyo", "country": "Japan"}
+> ```
+
+> **User:** `If all roses are flowers and some flowers fade quickly, does it follow that all roses fade quickly?`  
+> **Pulser:** No, it does not follow that all roses fade quickly because all roses are flowers. *(Correctly rejects the undistributed-middle syllogism trap.)*
+
+#### 3. Multi-Step `<think>` Reasoning (`think` mode)
+> **User:** `Alice buys 3 notebooks at $4 each and 2 pens at $1.50 each. What is the total cost?`  
+> **Pulser:**
+> ```text
+> <think>
+> The cost of the notebooks is 3 * $4 = $12
+> The cost of the pens is 2 * $1.50 = $3
+> Therefore, the total cost is $12 + $3 = $15
+> </think>
+> The final answer is **15**.
+> ```
+
+> **User:** `Tom is 12 years old. His sister is twice as old as Tom. How old will his sister be in 5 years?`  
+> **Pulser:**
+> ```text
+> <think>
+> Tom's sister is currently 12 x 2 = 24 years old.
+> In 5 years, Tom's sister will be 24 + 5 = 29 years old.
+> </think>
+> The final answer is **29**.
+> ```
+
+#### 4. Live Tool Calling & Sandboxed Execution (`tool` mode)
+> **User:** `Use Python to sort the list [9, 3, 7, 1, 5] in ascending order and print the result.`  
+> **Pulser → Live Tool Call:**
+> ```xml
+> <tool_call>
+> {"name": "python_exec", "arguments": {"code": "print(sorted([9, 3, 7, 1, 5]))"}}
+> </tool_call>
+> ```
+> **Sandbox Result → Final Answer:** `The sorted list is [1, 3, 5, 7, 9].`
+
+> **User:** `Calculate (125 + 375) * 14.`  
+> **Pulser → Live Tool Call:**
+> ```xml
+> <tool_call>
+> {"name": "calculator", "arguments": {"expression": "(125 + 375) * 14"}}
+> </tool_call>
+> ```
+
+#### 5. Signature 5-Turn $O(1)$ `1.31 MB` Fast-Weight `M` Retention & Overwrite (`direct` mode)
+> **Turn 1 (User):** `Please remember two facts: my project code is DELTA-9 and my mentor is Dr. Sato.`  
+> **Pulser:** `Got it—I'll remember that your project code is DELTA-9 and your mentor is Dr. Sato.`  
+> **Turn 2 (Filler):** `By the way, what is the boiling point of water in Celsius?`  
+> **Turn 3 (Overwrite):** `Update: my project code has changed from DELTA-9 to OMEGA-4.`  
+> **Pulser:** `Updated! Your project code has changed from DELTA-9 to OMEGA-4.`  
+> **Turn 4 (User):** `What is my current project code?`  
+> **Pulser:** **`Your current project code is OMEGA-4.`** *(Clean Delta-Rule overwrite, zero cross-bleed!)*  
+> **Turn 5 (User):** `And who is my mentor?`  
+> **Pulser:** **`Your mentor is Dr. Sato...`** *(Earlier non-overwritten fact preserved in constant 1.31 MB `M`!)*
+
+#### 6. Sandboxed Python Coding (`direct` mode, verified `pass@1`)
+> **User:** `Write a Python function factorial(n) that returns n!.`  
+> **Pulser:**
+> ```python
+> def factorial(n):
+>     if n == 0:
+>         return 1
+>     else:
+>         return n * factorial(n-1)
+> ```
+
+### 2.4 Known Honest Limitations
 - **English-only**: Uses the 49,152-token `SmolLM2` English BPE tokenizer (~80 CJK tokens only). Non-English prompts are unsupported.
 - **335M capacity boundaries**: Occasional factual drift on long-tail trivia and overthinking hallucinations if simple factual questions (`"Who is Bill Gates?"`) are asked in `<think>` mode instead of `direct` mode.
 - **Dense PyTorch inference**: Current PyTorch code executes dense `bf16/fp32` matmuls (~15–22 tok/s on GPU) and does not yet exploit the `~85%` exact binary spike sparsity in a custom sparse C++/CUDA kernel.

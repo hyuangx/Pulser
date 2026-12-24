@@ -1,6 +1,6 @@
 # Pulser（`E2-MP Spiking v5`）— 思考原子（Thinking Atom）
 
-**[English](README.md) | [中文](README_zh.md) | [无痛复现与运行指南](REPRODUCE_zh.md) | [数据与协议合规核查报告](DATA_AND_LICENSE_AUDIT.md)**
+**[English](README.md) | [中文](README_zh.md) | [架构与原理详解](ARCHITECTURE_zh.md) | [无痛复现与运行指南](REPRODUCE_zh.md) | [数据与协议合规核查报告](DATA_AND_LICENSE_AUDIT.md)**
 
 > **Pulser**（对应 **Transformer** 的纯脉冲序列架构）：一个 3.35 亿参数、零 Self-Attention、零 KV Cache 的纯硬脉冲（`0/1` ALIF）皮层柱语言模型，内置恒定 `1.31 MB` $O(1)$ Delta-Rule 快权重记忆 `M`。
 
@@ -24,6 +24,12 @@
 | **流式长对话开销** | 越聊越慢、显存线性增长 | 第 1 轮与第 1,000 轮**同样恒定速度与 `1.31 MB` 内存** |
 
 > **原创性说明**：据作者所知，本项目是 **Pulser** 机制的**首个公开且完整跑通端到端训练与推理的实现**——将多层硬 `0/1` ALIF 脉冲皮层柱（自研全序列融合 Triton 扫描核）与多 Bank、多时间尺度 Delta-Rule 快权重记忆 `M` 及词级直拷门 `z_copy` 耦合，在单张工作站 GPU 上零 Self-Attention 完成从零预训练（`14.55B` tokens）、零串味单样本 SFT 与可验证强化学习全闭环。本实现吸收了前人在脉冲神经网络（ALIF / 替代梯度）与线性快权重记忆（Delta Rule）领域的理论基础，提供了这一具体耦合架构的首个开源工程基线与完整实测数据。
+
+### 架构总览图与原理解析
+
+![Pulser 架构图](assets/pulser_architecture.svg)
+
+*完整的数学推导（硬 `0/1` ALIF 双微步动力学、替代梯度 BPTT、Delta-Rule 原地覆写机理、`M_topic`、`z_copy`、全序列融合 Triton 扫描核、零串味单样本 SFT 原理）请查阅 **[架构与原理详解（ARCHITECTURE_zh.md）](ARCHITECTURE_zh.md)**。*
 
 ### 核心架构特征
 - **总参数量 `335,446,819`（`335.4M`）**：`62.9M` 共享词表 Embedding（`SmolLM2` 49,152 英文 BPE，Apache-2.0）+ `272.5M` 纯脉冲骨干。
@@ -74,7 +80,9 @@ Token IDs (49,152 BPE, Apache-2.0 SmolLM2 词表)
 
 *仅使用 `SmolLM2-360M` `0.36%` 的数据量且零 Self-Attention，E2-MP Spiking v5 在盲测多跳记忆检索上大幅领先（`mhCE 0.75 / EM 47.0%` vs `1.22 / 25.8%`）。*
 
-### 2.1.1 真实训练曲线数据（全量盲测实录，单位：nats）
+### 2.1.1 真实训练与 Loss 曲线（67 个盲测实录节点，单位：nats）
+
+![Pulser 训练与盲测曲线](assets/pulser_training_curves.svg)
 
 **预训练与深度退火完整轨迹（`3.77B → 14.55B` tokens，持续吞吐 `~26,200 tok/s`）**
 
@@ -130,7 +138,90 @@ Token IDs (49,152 BPE, Apache-2.0 SmolLM2 词表)
 | 诚实拒答防幻觉（Dim 8） | `2/2` | `1/2` | **`2/2 (100%)`** |
 | 干净 EOS 停机率（Dim 9） | `90.6%` | `87.5%` | **`100.0% (32/32)`** |
 
-### 2.3 诚实边界说明
+### 2.3 真实输出范例（来自 Apache-2.0 合规版 `SFT v2` 实测原样日志）
+
+以下均为 `335M` 零注意力 **Pulser**（`MODEL_v5_sft_v2_best.pt`，贪心解码 `T = 0.0`）的**真实未修饰输出**：
+
+#### 1. 世界知识直答（`direct` 模式）
+> **User:** `Who is Bill Gates?`  
+> **Pulser:** Bill Gates is an American business magnate, investor, and philanthropist. He is the founder and chairman of Microsoft, which is one of the largest and most successful companies in the world.
+
+> **User:** `Explain briefly why the sky appears blue.`  
+> **Pulser:** The sky appears blue because of the scattering of light by molecules in the atmosphere. Blue light is scattered more than other colors because it travels in shorter, smaller waves.
+
+#### 2. 结构化指令遵循与逻辑陷阱识破（`direct` 模式）
+> **User:** `Return a JSON object with keys 'city' and 'country' for Tokyo.`  
+> **Pulser:**
+> ```json
+> {"city": "Tokyo", "country": "Japan"}
+> ```
+
+> **User:** `If all roses are flowers and some flowers fade quickly, does it follow that all roses fade quickly?`  
+> **Pulser:** No, it does not follow that all roses fade quickly because all roses are flowers. *（准确识破三段论逻辑谬误）*
+
+#### 3. 多步 `<think>` 数学推理（`think` 模式）
+> **User:** `Alice buys 3 notebooks at $4 each and 2 pens at $1.50 each. What is the total cost?`  
+> **Pulser:**
+> ```text
+> <think>
+> The cost of the notebooks is 3 * $4 = $12
+> The cost of the pens is 2 * $1.50 = $3
+> Therefore, the total cost is $12 + $3 = $15
+> </think>
+> The final answer is **15**.
+> ```
+
+> **User:** `Tom is 12 years old. His sister is twice as old as Tom. How old will his sister be in 5 years?`  
+> **Pulser:**
+> ```text
+> <think>
+> Tom's sister is currently 12 x 2 = 24 years old.
+> In 5 years, Tom's sister will be 24 + 5 = 29 years old.
+> </think>
+> The final answer is **29**.
+> ```
+
+#### 4. 真工具调用与隔离沙箱闭环执行（`tool` 模式）
+> **User:** `Use Python to sort the list [9, 3, 7, 1, 5] in ascending order and print the result.`  
+> **Pulser 发出工具调用：**
+> ```xml
+> <tool_call>
+> {"name": "python_exec", "arguments": {"code": "print(sorted([9, 3, 7, 1, 5]))"}}
+> </tool_call>
+> ```
+> **沙箱实跑回传 → 最终回答：** `The sorted list is [1, 3, 5, 7, 9].`
+
+> **User:** `Calculate (125 + 375) * 14.`  
+> **Pulser 发出工具调用：**
+> ```xml
+> <tool_call>
+> {"name": "calculator", "arguments": {"expression": "(125 + 375) * 14"}}
+> </tool_call>
+> ```
+
+#### 5. 招牌能力：5 轮带干扰 $O(1)$ `1.31 MB` 快权重 `M` 记忆与原地改口覆写（`direct` 模式）
+> **Turn 1（存入双事实）：** `Please remember two facts: my project code is DELTA-9 and my mentor is Dr. Sato.`  
+> **Pulser：** `Got it—I'll remember that your project code is DELTA-9 and your mentor is Dr. Sato.`  
+> **Turn 2（插入无关干扰题）：** `By the way, what is the boiling point of water in Celsius?`  
+> **Turn 3（中途改口覆写）：** `Update: my project code has changed from DELTA-9 to OMEGA-4.`  
+> **Pulser：** `Updated! Your project code has changed from DELTA-9 to OMEGA-4.`  
+> **Turn 4（校验新值）：** `What is my current project code?`  
+> **Pulser：** **`Your current project code is OMEGA-4.`** *（Delta-Rule 精准原地覆写，零串味）*  
+> **Turn 5（校验未改旧值）：** `And who is my mentor?`  
+> **Pulser：** **`Your mentor is Dr. Sato...`** *（恒定 1.31 MB 快权重完好保留早期事实）*
+
+#### 6. 沙箱单测实过 Python 编程（`direct` 模式）
+> **User:** `Write a Python function factorial(n) that returns n!.`  
+> **Pulser:**
+> ```python
+> def factorial(n):
+>     if n == 0:
+>         return 1
+>     else:
+>         return n * factorial(n-1)
+> ```
+
+### 2.4 诚实边界说明
 - **当前 v5 仅支持英文**：底层采用 `SmolLM2 49,152` 纯英文词表（仅含约 80 个汉字 token），暂不支持中文对话。
 - **335M 容量与模式边界**：百科问答、日常对话与写代码请使用 **`直答 (direct)`** 模式；多步数学与应用题再切 **`思考 (think)`** 模式（在思考模式下问简单百科会因独白过长导致“过度思考幻觉”）。
 - **推理速度**：当前为稠密 PyTorch 参考实现，尚未编写利用 `~85%` 二进制零稀疏的专属 C++/CUDA 稀疏推理核。
