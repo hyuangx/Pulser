@@ -67,15 +67,24 @@ Expected output:
 
 ---
 
-## 4. Running Inference with a Pretrained Checkpoint (`.pt`)
+## 4. Running Inference with a Pretrained Checkpoint (No Training Required!)
 
-Once you have a Pulser v5 checkpoint (e.g., `MODEL_v5_sft_v2_best.pt` or `MODEL_v5_optC_best_edu.pt`):
+Download our lossless Apache-2.0 checkpoint (`642.2 MiB`, `fp16` large matrices + exact `fp32` ALIF spiking thresholds/gates) from **[Releases `v0.5.0`](https://github.com/hyuangx/Pulser/releases/tag/v0.5.0)**:
+
+```bash
+curl -L -o pulser_v5_335m_sft_v2_fp16.pt \
+  https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt
+```
 
 > **Tokenizer auto-load**: On first run, `train_e2mp_clean1m.py` automatically fetches the Apache-2.0 `HuggingFaceTB/SmolLM2-360M` tokenizer (or reads from `./tokenizer/` if placed locally, or `export E2MP_TOKENIZER=/path/to/tokenizer`).
 
 ### Option A: Minimalist Web UI (`Thinking Atom / 思考原子`)
 ```bash
-python3 e2mp_v5_web_qa.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --host 0.0.0.0 --port 8486
+# GPU (~1.7 GB VRAM)
+python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 0.0.0.0 --port 8486
+
+# Pure CPU (works on any laptop without CUDA!)
+python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 127.0.0.1 --port 8486 --cpu
 ```
 Open **`http://127.0.0.1:8486/`** in your browser (desktop & mobile responsive).
 - **`直答` (`direct`)**: Best for world knowledge, everyday chat, JSON/email formatting, Python coding, and multi-turn `M` memory.
@@ -86,10 +95,10 @@ Open **`http://127.0.0.1:8486/`** in your browser (desktop & mobile responsive).
 ### Option B: Zero-UI Terminal Streaming CLI
 ```bash
 # GPU
-python3 inference_cli.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --mode direct
+python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct
 
 # Pure CPU (no GPU needed)
-python3 inference_cli.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --mode direct --cpu
+python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct --cpu
 ```
 
 ---

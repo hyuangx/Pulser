@@ -229,31 +229,37 @@ Token IDs (49,152 BPE, Apache-2.0 SmolLM2 词表)
 
 ---
 
-## 3. 快速开始
+## 3. 快速开始（免训练，直接开箱推理！）
 
-### 安装依赖
+### 方式一：下载 Apache-2.0 预训练权重直接聊天 / 跑代码（最推荐，无 GPU 也能纯 CPU 跑！）
+
+从 **[GitHub Releases `v0.5.0`](https://github.com/hyuangx/Pulser/releases/tag/v0.5.0)** 直接下载混合精度无损权重（大矩阵 `fp16` + 脉冲阈值/门控/归一化精确 `fp32`，仅 **`642 MiB`**，实测与 `1.3 GB` `fp32` 权重逐字 100% 一致）：
+
 ```bash
 pip install -r requirements.txt
-```
-*(训练需要支持 Triton 的 CUDA GPU；推理支持 CUDA GPU 或 `--cpu`。)*
 
-### 30 秒零下载一键自检（最推荐先跑！）
+# 1. 下载 Apache-2.0 SFT v2 对话助手权重（642 MiB）
+curl -L -o pulser_v5_335m_sft_v2_fp16.pt \
+  https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt
+
+# 2. 启动极简 Web 界面（默认 GPU；普通电脑无显卡末尾加 --cpu 即可！）
+python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 0.0.0.0 --port 8486
+# 浏览器打开 http://127.0.0.1:8486/
+
+# 或直接终端命令行流式对话（支持 GPU 或 --cpu）
+python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct
+```
+
+| Release 权重文件（`v0.5.0`，Apache-2.0） | 大小 | 用途 | SHA256 前缀 |
+| :--- | :---: | :--- | :---: |
+| [`pulser_v5_335m_sft_v2_fp16.pt`](https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt) | `642.2 MiB` | 开箱对话助手（`直答 / 思考 / 工具` + Python + 多轮 `M` 覆写） | `da32f5584a1aa023` |
+| [`pulser_v5_335m_base_14p5b_fp16.pt`](https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_base_14p5b_fp16.pt) | `642.2 MiB` | `14.55B` 封板预训练底座（`eduCE 2.4443`，供科研复现与微调） | `b2f06ef98e90cb23` |
+
+### 方式二：30 秒零下载一键架构自检（CUDA GPU）
 ```bash
 python3 quick_demo_train.py
 ```
 无需下载任何外部数据，30 秒内完成 Pulser Triton 核编译、并行训练与 $O(1)$ 流式推理严格数值等价校验、30 步微训与流式生成！完整步骤请看 **[无痛复现与运行指南（REPRODUCE_zh.md）](REPRODUCE_zh.md)**。
-
-### 终端流式对话（恒定 `1.31 MB` $O(1)$ 状态）
-```bash
-python3 inference_cli.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --mode direct
-# 模式：direct（直答/百科/代码） | think（多步数学推理） | tool（计算器/沙箱Python）
-```
-
-### 启动极简 Web 交互界面（「思考原子」）
-```bash
-python3 e2mp_v5_web_qa.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --host 0.0.0.0 --port 8486
-```
-浏览器打开 `http://127.0.0.1:8486/`（桌面与手机自适应），支持 SSE 流式输出、三模式切换、实时 AST 安全计算器与沙箱 `python_exec` 工具执行，以及多版本 `.pt` 权重原地热切换。
 
 ---
 

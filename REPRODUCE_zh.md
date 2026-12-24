@@ -67,13 +67,24 @@ python3 quick_demo_train.py
 
 ---
 
-## 4. 加载 `.pt` 权重直接推理与体验
+## 4. 加载预训练权重直接推理（无需自己训练！）
+
+从 **[GitHub Releases `v0.5.0`](https://github.com/hyuangx/Pulser/releases/tag/v0.5.0)** 下载 Apache-2.0 无损混合精度权重（`642.2 MiB`，大矩阵 `fp16` + 脉冲阈值/门控精确 `fp32`）：
+
+```bash
+curl -L -o pulser_v5_335m_sft_v2_fp16.pt \
+  https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt
+```
 
 > **词表零配置**：首次运行时 `train_e2mp_clean1m.py` 会自动拉取 Apache-2.0 的 `HuggingFaceTB/SmolLM2-360M` 分词器；若已下载到本地 `./tokenizer/` 目录（或设置 `export E2MP_TOKENIZER=/你的路径`），则纯离线秒加载。
 
 ### 方式一：启动极简 Web 界面（「思考原子」）
 ```bash
-python3 e2mp_v5_web_qa.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --host 0.0.0.0 --port 8486
+# GPU 运行（仅占 ~1.7 GB 显存）
+python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 0.0.0.0 --port 8486
+
+# 纯 CPU 运行（普通笔记本/Mac 无需显卡也能直接聊！）
+python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 127.0.0.1 --port 8486 --cpu
 ```
 浏览器打开 **`http://127.0.0.1:8486/`**（桌面与手机自动适配）：
 - **`直答`（`direct`）**：查百科、日常英文对话、JSON/邮件格式化、写 Python 代码、多轮 `M` 记忆与改口覆写；
@@ -84,10 +95,10 @@ python3 e2mp_v5_web_qa.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --host 0.0.0.0
 ### 方式二：终端命令行流式对话（零前端）
 ```bash
 # GPU 运行
-python3 inference_cli.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --mode direct
+python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct
 
 # 纯 CPU 运行（无 GPU 也能直接聊）
-python3 inference_cli.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --mode direct --cpu
+python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct --cpu
 ```
 
 ---
