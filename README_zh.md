@@ -1,8 +1,9 @@
-# Pulser（`E2-MP Spiking v5`）— 思考原子（Thinking Atom）
+# Pulser — 零注意力的脉冲神经网络架构（Transformer 替代路线）
 
 **[English](README.md) | [中文](README_zh.md) | [架构与原理详解](ARCHITECTURE_zh.md) | [无痛复现与运行指南](REPRODUCE_zh.md) | [数据与协议合规核查报告](DATA_AND_LICENSE_AUDIT.md)**
 
-> **Pulser**（对应 **Transformer** 的纯脉冲序列架构）：一个 3.35 亿参数、零 Self-Attention、零 KV Cache 的纯硬脉冲（`0/1` ALIF）皮层柱语言模型，内置恒定 `1.31 MB` $O(1)$ Delta-Rule 快权重记忆 `M`。
+> **3.35 亿参数硬 `0/1` ALIF 脉冲皮层柱 + 恒定 `1.31 MB` $O(1)$ Delta-Rule 快权重记忆 `M` — 零 Self-Attention，零 KV Cache。**  
+> *参考实现：`E2-MP Spiking v5`（交互演示：**思考原子 / Thinking Atom**）*
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Mechanism](https://img.shields.io/badge/核心架构-Pulser_(零注意力)-purple.svg)]()
@@ -266,7 +267,7 @@ python3 e2mp_v5_web_qa.py --ckpt /path/to/MODEL_v5_sft_v2_best.pt --host 0.0.0.0
 ### 引用格式
 ```bibtex
 @misc{huang2026pulser,
-  title  = {Pulser (E2-MP Spiking v5 / Thinking Atom): A 335M Pure Hard-Spiking Cortical-Column Language Model with O(1) Delta-Rule Fast-Weight Memory},
+  title  = {Pulser: A Zero-Attention Spiking Alternative to the Transformer (E2-MP Spiking v5)},
   author = {Huang, Liang},
   year   = {2026},
   note   = {Contact: 15201920@qq.com}

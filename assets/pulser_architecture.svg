@@ -22,7 +22,7 @@
   </marker>
 </defs>
 <rect class="bg" width="1040" height="430" rx="8"/>
-<text class="h1" x="28" y="34">Pulser Architecture (E2-MP Spiking v5 · 335.4M · 0-Attention)</text>
+<text class="h1" x="28" y="34">Pulser — A Zero-Attention Spiking Alternative to the Transformer (335.4M)</text>
 <text class="sub" x="28" y="53">Replaces O(L²) Self-Attention &amp; KV Cache with Hard 0/1 ALIF Cortical Columns + 4-Bank O(1) Delta-Rule Fast Weights M (1.31 MB)</text>
 
 <!-- Input & Embedding -->

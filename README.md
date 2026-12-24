@@ -1,8 +1,9 @@
-# Pulser (`E2-MP Spiking v5`) — Thinking Atom (`思考原子`)
+# Pulser — A Zero-Attention Spiking Alternative to the Transformer
 
 **[English](README.md) | [中文](README_zh.md) | [Architecture & Principles](ARCHITECTURE.md) | [Painless Reproduction Guide](REPRODUCE.md) | [Data & License Audit](DATA_AND_LICENSE_AUDIT.md)**
 
-> **Pulser** (our neuromorphic alternative to the **Transformer**): a 335M pure hard-spiking (`0/1` ALIF) cortical-column language model with constant `1.31 MB` $O(1)$ Delta-Rule fast-weight memory — **ZERO Self-Attention, ZERO KV Cache**.
+> **335M Hard `0/1` ALIF Cortical Columns + `1.31 MB` Constant $O(1)$ Delta-Rule Fast-Weight Memory — ZERO Self-Attention, ZERO KV Cache.**  
+> *Reference Implementation: `E2-MP Spiking v5` (Interactive Demo: **Thinking Atom / 思考原子**)*
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Mechanism](https://img.shields.io/badge/Architecture-Pulser_(0--Attention)-purple.svg)]()
@@ -294,7 +295,7 @@ Open `http://127.0.0.1:8486/` in your desktop or mobile browser. Supports stream
 ### Citation
 ```bibtex
 @misc{huang2026pulser,
-  title  = {Pulser (E2-MP Spiking v5 / Thinking Atom): A 335M Pure Hard-Spiking Cortical-Column Language Model with O(1) Delta-Rule Fast-Weight Memory},
+  title  = {Pulser: A Zero-Attention Spiking Alternative to the Transformer (E2-MP Spiking v5)},
   author = {Huang, Liang},
   year   = {2026},
   note   = {Contact: 15201920@qq.com}
