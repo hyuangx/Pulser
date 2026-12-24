@@ -1,0 +1,45 @@
+Pulser / E2-MP Spiking v5 (Thinking Atom / 思考原子)
+Copyright 2026 Huang Liang (黄亮) <15201920@qq.com>
+
+This product includes software developed for the E2-MP Spiking v5 project,
+licensed under the Apache License, Version 2.0.
+
+================================================================================
+Third-Party Tokenizer & Dataset Attributions
+================================================================================
+
+This repository contains original training, kernel, evaluation, and serving
+source code ONLY. It does NOT redistribute raw third-party datasets or
+third-party model weights. Users downloading upstream resources via the
+provided scripts are responsible for complying with each upstream license.
+
+1. Tokenizer:
+   - HuggingFaceTB/SmolLM2-360M tokenizer (Apache-2.0)
+
+2. Pretraining Datasets (Base 14.55B):
+   - HuggingFaceFW/fineweb-edu (ODC-By 1.0)
+   - HuggingFaceTB/smollm-corpus / cosmopedia-v2 (ODC-By 1.0)
+   - HuggingFaceTB/finemath / finemath-4plus (ODC-By 1.0)
+   - wikimedia/wikipedia 20231101.en (CC-BY-SA 3.0 & GFDL)
+   - bigcode/the-stack-smol-xl & codeparrot/codeparrot-clean (permissively
+     licensed Python source code; see individual repository notices)
+
+3. Post-Training SFT v2 Datasets (Apache-2.0 / MIT / CC-BY-4.0):
+   - HuggingFaceTB/smol-smoltalk (Apache-2.0)
+   - Open-Orca/SlimOrca-Dedup (MIT)
+   - openai/gsm8k (MIT)
+   - microsoft/orca-math-word-problems-200k (MIT)
+   - meta-math/MetaMathQA (MIT)
+   - bespokelabs/Bespoke-Stratos-17k (Apache-2.0)
+   - open-thoughts/OpenThoughts-114k (Apache-2.0)
+   - simplescaling/s1K-1.1 (MIT)
+   - SkunkworksAI/reasoning-0.01 (Apache-2.0)
+   - Vezora/Tested-143k-Python-Alpaca (Apache-2.0)
+   - ise-uiuc/Magicoder-Evol-Instruct-110K (Apache-2.0)
+   - NousResearch/hermes-function-calling-v1 (Apache-2.0)
+   - interstellarninja/hermes_reasoning_tool_use (Apache-2.0)
+   - glaiveai/glaive-function-calling-v2 (Apache-2.0)
+   - Team-ACE/ToolACE (Apache-2.0)
+   - MadeAgents/xlam-irrelevance-7.5k (CC-BY-4.0)
+
+See DATA_AND_LICENSE_AUDIT.md for the complete compliance audit table.

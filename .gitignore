@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# Model checkpoints & binary corpus caches (upload weights via Hugging Face / Releases)
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.ckpt
+*.parquet
+*.jsonl
+*.jsonl.gz
+*.json.gz
+
+# Local working dirs & logs
+runs/
+data/
+tokenizer/
+*.log
+.DS_Store
+.env
+STOP_AND_SAVE
+PAUSE_STATE.json

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="思考原子">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" id="metaThemeColor" content="#ffffff">
+<title>思考原子 — 一个像人一样思考的机器</title>
+<link rel="stylesheet" href="/style.css">
+<script>
+  try {
+    var t = localStorage.getItem('ta-theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+    var mc = document.getElementById('metaThemeColor');
+    if (mc) mc.setAttribute('content', t === 'dark' ? '#141413' : '#ffffff');
+  } catch (e) { document.documentElement.dataset.theme = 'light'; }
+</script>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="mast-brand">
+    <h1>思考原子</h1>
+    <p class="subtitle">一个像人一样思考的机器</p>
+  </div>
+
+  <div class="mast-actions">
+    <select class="model-select" id="modelSelect" aria-label="选择权重" title="切换模型权重"></select>
+    <div class="seg-toggle" id="modeToggle" aria-label="回答模式">
+      <button type="button" data-mode="direct" aria-pressed="true">直答</button>
+      <button type="button" data-mode="think" aria-pressed="false">思考</button>
+      <button type="button" data-mode="tool" aria-pressed="false">工具</button>
+    </div>
+    <div class="seg-toggle" id="themeToggle" aria-label="明暗主题">
+      <button type="button" data-theme="light">浅色</button>
+      <button type="button" data-theme="dark">深色</button>
+    </div>
+    <button type="button" class="text-btn" id="btnReset">新对话</button>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <div class="thread" id="thread">
+    <section class="welcome" id="welcome">
+      <h2 class="welcome-title">思考原子</h2>
+      <p class="welcome-sub">一个像人一样思考的机器</p>
+    </section>
+  </div>
+</main>
+
+<footer class="composer-dock">
+  <form class="composer" id="composerForm">
+    <textarea
+      id="promptInput"
+      rows="1"
+      placeholder="Ask anything in English…"
+      autocomplete="off"
+      spellcheck="false"
+    ></textarea>
+    <div class="composer-foot">
+      <span class="composer-hint" id="composerHint">当前仅支持英文提问</span>
+      <button type="submit" class="send-btn" id="btnSend">发送</button>
+    </div>
+  </form>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
