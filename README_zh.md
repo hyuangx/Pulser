@@ -9,6 +9,22 @@
 [![Mechanism](https://img.shields.io/badge/核心架构-Pulser_(零注意力)-purple.svg)]()
 [![Params](https://img.shields.io/badge/参数量-335.4M-informational.svg)]()
 [![State](https://img.shields.io/badge/流式状态-1.31_MB_O(1)-brightgreen.svg)]()
+[![Interactive Explainer](https://img.shields.io/badge/下一代_V6mom-交互式原理演示-10b981.svg)](https://hyuangx.github.io/Pulser/explainer/)
+
+---
+
+## 下一代架构预告：Pulser V6mom *（正在训练中）*
+
+> [!NOTE]
+> **版本差异说明（`V6mom` vs `v5`）**：下方交互式演示展示的是下一代架构 **Pulser V6mom**，与本仓库当前开源的 `Pulser v5` 有显著架构升级。相比 `v5` 的单池稠密快权重记忆（`1.31 MB`、纯英文），`V6mom` 升级为 **32 槽键寻址稀疏混合记忆（Key-Addressed Sparse `MoM v2`，恒定 `188.74 MB`——容量为 `v5` 的 `240×`，每 token 仅计算 2 个槽位、其余 30 个槽位原地零衰减冻结）**，并扩展至 18 层更稀疏的硬 `0/1` ALIF 脉冲皮层（`~10.9%` 发放率）与中英双语/医学/代码联合预训练。
+>
+> **训练进展**：`Pulser V6mom` **目前正在持续预训练中**，但早期 checkpoint 已在**数据效率**、**超长上下文抗干扰召回（恒定 $O(1)$ 显存下实现 >15× 抗干扰延伸）**及**双语泛化能力**上展现出相比 `v5` 的明显优势。
+
+[![Pulser V6mom 交互式原理演示 — 点击体验](docs/explainer/preview.png)](https://hyuangx.github.io/Pulser/explainer/)
+
+<p align="center">
+  <a href="https://hyuangx.github.io/Pulser/explainer/"><b>🚀 打开 Pulser V6mom 交互式原理页面（GitHub Pages）</b></a>
+</p>
 
 ---
 

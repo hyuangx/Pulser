@@ -9,6 +9,22 @@
 [![Mechanism](https://img.shields.io/badge/Architecture-Pulser_(0--Attention)-purple.svg)]()
 [![Params](https://img.shields.io/badge/Parameters-335.4M-informational.svg)]()
 [![State](https://img.shields.io/badge/Streaming_State-1.31_MB_O(1)-brightgreen.svg)]()
+[![Interactive Explainer](https://img.shields.io/badge/Next--Gen_V6mom-Interactive_Explainer-10b981.svg)](https://hyuangx.github.io/Pulser/explainer/)
+
+---
+
+## Next-Generation Preview: Pulser V6mom *(In Training)*
+
+> [!NOTE]
+> **Notice on Version Difference (`V6mom` vs `v5`)**: The interactive explainer below illustrates **Pulser V6mom**, our **next-generation architecture** (distinct from the released `Pulser v5` codebase in this repo). Compared to `v5`'s single dense fast-weight pool (`1.31 MB`, English-only), `V6mom` introduces a **32-Slot Key-Addressed Sparse Mixture-of-Memories (`MoM v2`, `188.74 MB` — 240× larger constant $O(1)$ state while computing only 2 slots per token and freezing 30)**, deeper 18-layer hard `0/1` ALIF spiking (`~10.9%` firing rate), and bilingual Chinese/English + medical/code training.
+>
+> **Status**: `Pulser V6mom` is **currently in active pre-training**, and early checkpoints already demonstrate clear advantages over `Pulser v5` in **data efficiency**, **long-context recall (>15× distractor extension at strictly constant $O(1)$ VRAM)**, and **multilingual generalization**.
+
+[![Interactive Pulser V6mom Explainer — Click to Try Live](docs/explainer/preview.png)](https://hyuangx.github.io/Pulser/explainer/)
+
+<p align="center">
+  <a href="https://hyuangx.github.io/Pulser/explainer/"><b>🚀 Launch Interactive Pulser V6mom Explainer (GitHub Pages)</b></a>
+</p>
 
 ---
 
