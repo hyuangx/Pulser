@@ -13,7 +13,7 @@
 
 ---
 
-## Next-Generation Preview: Pulser V6mom *(In Training, will be available in 2026-1-15)*
+## Next-Generation Preview: Pulser V6mom *(In Training, will be available in 2027-1-15)*
 
 > [!NOTE]
 > **Notice on Version Difference (`V6mom` vs `v5`)**: The interactive explainer below illustrates **Pulser V6mom**, our **next-generation architecture** (distinct from the released `Pulser v5` codebase in this repo). Compared to `v5`'s single dense fast-weight pool (`1.31 MB`, English-only), `V6mom` introduces a **32-Slot Key-Addressed Sparse Mixture-of-Memories (`MoM v2`, `188.74 MB` — 240× larger constant $O(1)$ state while computing only 2 slots per token and freezing 30)**, deeper 18-layer hard `0/1` ALIF spiking (`~10.9%` firing rate), and bilingual Chinese/English + medical/code training.
