@@ -149,7 +149,7 @@ python3 pulser_v61_infer.py --ckpt pulser_v61mom_523m_sft_fp16.pt
 
 | Release Asset (`v0.6.1`, Apache-2.0) | Size | Description | SHA256 Prefix |
 | :--- | :---: | :--- | :---: |
-| `pulser_v61mom_523m_sft_fp16.pt` | `1003.4 MiB` | Bilingual Chat SFT (Plan-B Cooldown + 3k Hybrid SFT) | `919119df3a827388` |
+| `pulser_v61mom_523m_sft_fp16.pt` | `1003.4 MiB` | Bilingual Chat SFT (Plan-B Cooldown + Refined Hybrid & Identity SFT) | `16dd89c0749608a4` |
 | `pulser_v61mom_523m_base_9p75b_fp16.pt` | `1003.4 MiB` | `9.751B` Sealed Base (`BI=2.8816`, `Py=1.4176`, `DistRep=94.63%`) | `99d81ea7ebcc170d` |
 | `webgpu_bundle` (7 shards + `manifest.json`) | `329.3 MiB` | Native Browser WebGPU (Hybrid Q4_0/Q8_0/FP32, cos=`0.9989`) | See `manifest.json` |
 

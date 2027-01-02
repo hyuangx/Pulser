@@ -754,7 +754,7 @@ export class PulserV61WebGPUEngine {
         return new Uint8Array(ab);
       }
       const url = `${baseUrl.replace(/\/$/, '')}/${shard.file}`;
-      const cacheName = 'pulser-v61-webgpu-v1';
+      const cacheName = 'pulser-v61-webgpu-v2';
       let cache = null;
       if ('caches' in window) {
         try { cache = await caches.open(cacheName); } catch (_) {}
