@@ -2,6 +2,10 @@
 
 **[English](README.md) | [中文](README_zh.md) | [架构与完整数学推导](ARCHITECTURE_zh.md) | [无痛复现指南](REPRODUCE_zh.md) | [🚀 WebGPU 在线体验](https://hyuangx.github.io/Pulser/webgpu/) | [🧠 交互式原理解析](https://hyuangx.github.io/Pulser/explainer/) | [数据与协议合规核查](DATA_AND_LICENSE_AUDIT.md)**
 
+<p align="center">
+  <img src="assets/pulser_banner.jpg" alt="Pulser — 类脑稀疏脉冲皮层柱、冻结海马情景记忆与递归思绪涟漪" width="700" />
+</p>
+
 > **5.235 亿参数硬 `0/1` ALIF 脉冲皮层柱 + 恒定 `188.74 MB` $O(1)$ 键寻址稀疏冻结混合记忆 `MoM v2` — 零 Self-Attention，零 KV Cache，纯浏览器 WebGPU 实测 `126 tok/s`。**  
 > *历史参考版本：`Pulser v5 (335M 纯英)` 完整代码与文档仍保留于本仓库（`v0.5.0` Tag）。*
 

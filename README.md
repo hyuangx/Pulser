@@ -2,6 +2,10 @@
 
 **[English](README.md) | [中文](README_zh.md) | [Architecture & Math](ARCHITECTURE.md) | [Reproduce Guide](REPRODUCE.md) | [🚀 Live WebGPU Demo](https://hyuangx.github.io/Pulser/webgpu/) | [🧠 Interactive Explainer](https://hyuangx.github.io/Pulser/explainer/) | [Data & License Audit](DATA_AND_LICENSE_AUDIT.md)**
 
+<p align="center">
+  <img src="assets/pulser_banner.jpg" alt="Pulser — Sparse Spiking Cortical Micro-Columns, Frozen Episodic Memory & Recursive Resonance" width="700" />
+</p>
+
 > **523.5M-parameter hard `0/1` ALIF spiking cortical columns + constant `188.74 MB` $O(1)$ Key-Addressed Frozen Mixture-of-Memories (`MoM v2`) — Zero Self-Attention, Zero KV Cache, running natively in-browser via WebGPU at `126 tok/s`.**  
 > *Previous release `Pulser v5 (335M English-only, v0.5.0)` remains archived in this repository.*
 
