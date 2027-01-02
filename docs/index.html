@@ -343,7 +343,7 @@ const COPY = {
       { label: '[ 权重下载 v0.6.1 ]', href: 'https://github.com/hyuangx/Pulser/releases/tag/v0.6.1', ext: true },
     ],
     absLabel: '摘要 / Abstract',
-    absText: 'Pulser 探索了一条完全抛弃 Transformer Self-Attention 与线性增长 KV Cache 的大语言模型路线。当前开源的 Pulser V6.1mom（523.5M 参数，65,536 中英双语与代码词表）将 18 层硬 0/1 ALIF 脉冲皮层柱（每步约 89% 神经元严格输出 0）与 9-Bank × 32-Slot 键寻址稀疏冻结混合记忆（MoM v2）耦合：工作记忆严格恒定在 188.74 MB，每步仅更新 2 个活跃槽位，其余 30 个槽位原地零衰减冻结。仅凭单张 250W 工作站 GPU 训练 9.75B 清洗双语语料，该模型在锁定 Python 盲测中达到 0.5057 BPB（优于 4T token 训练的 SmolLM2-360M），在 512-token 跨干扰召回上达到 94.63%，并可通过零依赖 Core WebGPU 1.0 引擎以 ~124 tok/s 在浏览器本地运行。',
+    absText: 'Pulser 探索了一条完全抛弃 Transformer Self-Attention 与线性增长 KV Cache 的大语言模型路线。当前开源的 Pulser V6.1mom（523.5M 参数，65,536 中英双语与代码词表）将 18 层硬 0/1 ALIF 脉冲皮层柱（每步约 89% 神经元严格输出 0）与 9-Bank × 32-Slot 键寻址稀疏冻结混合记忆（MoM v2）耦合：工作记忆严格恒定在 188.74 MB，每步仅更新 2 个活跃槽位，其余 30 个槽位原地零衰减冻结。仅凭单张 250W 工作站 GPU 训练 9.75B 清洗双语语料（仅为 SmolLM2-360M 4,000B 语料量的 0.24%，约 1/410，其中 Python 实际训练量仅约 1.2B tokens），本模型在同字节标尺锁定 Python 盲测中即达到 0.5057 BPB，较 4T Transformer 标杆 SmolLM2-360M（0.5848 BPB）大幅领先 -0.0791 BPB（相对压缩率优势 13.5%）；同时在 512-token 跨干扰召回上达到 94.63%，并可通过零依赖 Core WebGPU 1.0 引擎以 ~124 tok/s 在浏览器本地运行。',
     s1Head: '交互式研究产物',
     artifacts: [
       {
@@ -371,7 +371,7 @@ const COPY = {
       ['Pulser V6.1mom 主干 @123k', '523.5M', '8.06B (双语)', '3.0799', '2.680 (0.790)', '0.6164', '91.70%'],
       ['Pulser V6.1mom Plan-B 封版 (v0.6.1)', '523.5M', '9.75B (双语)', '2.8816', '2.411 (0.711)', '0.5057', '94.63%'],
     ],
-    tblCap: '表 1：锁定盲测套件（BLIND_V6_SUITE.pt）实测对比。V6.1mom 仅使用 SmolLM2-360M 0.24% 的数据量即在 Python BPB 上领先 -0.079 BPB，且以双语模型在英文 ENe 上反超 14.55B 纯英封版 Pulser v5。',
+    tblCap: '表 1：跨词表公平 BPB（Bits-Per-Byte）锁定盲测对比（BLIND_V6_SUITE.pt）。Pulser V6.1mom 总训练量 9.75B 仅为 SmolLM2-360M（4,000B）的 0.24%（约 1/410，Python 实训仅约 1.2B tokens），在零注意力架构下即以 0.5057 BPB 反超 SmolLM2-360M（0.5848 BPB）整整 -0.0791 BPB（相对领先 13.5%）；同时仅用 Pulser v5（14.55B 纯英）67% 的双语总语料即在英文 ENe 上反超前代封版（2.411 vs 2.444）。',
     limitNote: '诚实说明：本项目受限于单人单张 250W 显卡算力，9.75B 训练量远未达到工业界充分训练水平（仅为同类小模型的千分之二量级），当前封版权重仍处于严重欠训练状态，该架构的真实扩展潜力尚未完全释放。',
     s3Head: '在研下一代架构预告：Pulser V7（V7-1.4B-A0.5B）',
     v7Intro: '针对 V6.1mom 在 523M 稠密容量上限与单轮固定深度上的结构性约束，下一代 Pulser V7 已正式进入长训阶段：',
@@ -400,7 +400,7 @@ const COPY = {
       { label: '[ Weights v0.6.1 ]', href: 'https://github.com/hyuangx/Pulser/releases/tag/v0.6.1', ext: true },
     ],
     absLabel: 'Abstract',
-    absText: 'Pulser investigates a clean-room language modeling architecture with zero Transformer self-attention and zero linear-growth KV cache. The open-sourced Pulser V6.1mom (523.5M parameters, 65,536 bilingual CN/EN/Code vocabulary) couples 18 layers of hard 0/1 ALIF spiking cortical columns (~89% exact binary zeros per step) with 9 banks of 32-slot Key-Addressed Frozen Mixture-of-Memories (MoM v2): recurrent working state remains strictly constant at 188.74 MB regardless of sequence length, updating only 2 active slots per token while freezing the remaining 30 slots at exact decay=1.0. Trained from scratch on a single 250W workstation GPU for only 9.75B permissive tokens, V6.1mom achieves 0.5057 BPB on locked Python evaluation (surpassing 4T-token SmolLM2-360M), 94.63% exact recall across 512 distracting tokens, and runs natively in-browser via zero-dependency Core WebGPU 1.0 at ~124 tok/s.',
+    absText: 'Pulser investigates a clean-room language modeling architecture with zero Transformer self-attention and zero linear-growth KV cache. The open-sourced Pulser V6.1mom (523.5M parameters, 65,536 bilingual CN/EN/Code vocabulary) couples 18 layers of hard 0/1 ALIF spiking cortical columns (~89% exact binary zeros per step) with 9 banks of 32-slot Key-Addressed Frozen Mixture-of-Memories (MoM v2): recurrent working state remains strictly constant at 188.74 MB regardless of sequence length, updating only 2 active slots per token while freezing the remaining 30 slots at exact decay=1.0. Trained from scratch on a single 250W workstation GPU for only 9.75B permissive tokens — just 0.24% (~1/410) of SmolLM2-360M’s 4,000B budget (with only ~1.2B Python tokens seen) — V6.1mom achieves 0.5057 BPB on locked Python evaluation, beating 4T-token SmolLM2-360M (0.5848 BPB) by -0.0791 BPB (13.5% lower bits-per-byte), while reaching 94.63% recall across 512 distracting tokens and running natively in-browser via zero-dependency Core WebGPU 1.0 at ~124 tok/s.',
     s1Head: 'Interactive Artifacts & Documentation',
     artifacts: [
       {
@@ -428,7 +428,7 @@ const COPY = {
       ['Pulser V6.1mom WSD Trunk @123k', '523.5M', '8.06B (CN/EN)', '3.0799', '2.680 (0.790)', '0.6164', '91.70%'],
       ['Pulser V6.1mom Plan-B Sealed (v0.6.1)', '523.5M', '9.75B (CN/EN)', '2.8816', '2.411 (0.711)', '0.5057', '94.63%'],
     ],
-    tblCap: 'Table 1: Locked blind evaluation suite (BLIND_V6_SUITE.pt). With 0.24% of SmolLM2-360M’s training tokens, bilingual V6.1mom improves Python BPB by -0.079 BPB and surpasses 14.55B English-only Pulser v5 on English Edu.',
+    tblCap: 'Table 1: Cross-tokenizer fair Bits-Per-Byte (BPB) comparison on the locked BLIND_V6_SUITE.pt benchmark. Using only 0.24% (~1/410) of SmolLM2-360M’s 4,000B total token budget (~1.2B Python tokens seen), zero-attention Pulser V6.1mom achieves 0.5057 BPB on Python — beating SmolLM2-360M (0.5848 BPB) by -0.0791 BPB (13.5% improvement) — and surpasses 14.55B English-only Pulser v5 on English Edu using 67% as many total bilingual tokens (2.411 vs 2.444).',
     limitNote: 'Candid Limitation Note: Due to severe single-GPU compute constraints (one 250W workstation GPU), 9.75B tokens is orders of magnitude below standard industrial training budgets (100B–1T+). Loss was still actively decreasing at seal time; this release represents a compute-starved proof-of-concept whose full architectural scaling potential remains largely untapped.',
     s3Head: 'Ongoing Research: Pulser V7 (V7-1.4B-A0.5B)',
     v7Intro: 'To overcome V6.1mom’s 523M dense capacity ceiling and fixed 1-pass depth, the next-generation Pulser V7 architecture is now actively training:',
