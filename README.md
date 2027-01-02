@@ -119,11 +119,12 @@ After permanently backing up the high-LR trunk checkpoint, we performed a radica
 5. **100% Clean Permissive Licensing**: Apache-2.0 code and 0% GPL training data.
 
 ### ⚠️ Honest Weaknesses & Limitations
-1. **523M Dense Capacity Ceiling**: Sharing `283M` dense SwiGLU across Chinese, English, Medical, and Python hits a clear world-knowledge ceiling compared to 3B–7B models; long-tail factual hallucinations still occur.
-2. **Suboptimal Early Web Ratio**: Spending the first `8.11B` tokens on `47.5%` web text left compute efficiency on the table (directly fixed in V7's 85% serious-corpus policy).
-3. **Fixed Single-Pass Depth & 2K Pretrain Window**: V6.1 runs exactly 1 forward pass per token (no adaptive test-time compute) and was pretrained at `T=2048`.
-4. **Lightweight SFT Only**: V6.1 has 3,000 steps of SFT (no RLVR or tool-calling alignment yet); single-turn prompts mentioning fictional code names can occasionally trigger overly cautious Chinese refusal phrasing.
-5. **Dense Compute Execution**: Although `~89%` of ALIF neurons fire `0`, both PyTorch and WebGPU currently execute dense matrix math rather than event-driven sparse kernels.
+1. **Severely Compute-Constrained & Heavily Undertrained (True Potential Untapped)**: Trained entirely by an individual on **a single 250W workstation GPU** for only **`9.75B` tokens** — just **`0.24%`** of `SmolLM2-360M` (`4,000B`) and **`0.05%`** of `Qwen2.5-0.5B` (`18,000B`). Training stopped far short of a reasonable industrial token budget (`100B–1T+`) while loss was still actively falling; the released checkpoint is strictly an early compute-starved proof-of-concept whose architectural potential has **not** yet been fully realized (community scaling with larger compute is warmly welcomed!).
+2. **523M Dense Capacity Ceiling**: Sharing `283M` dense SwiGLU across Chinese, English, Medical, and Python hits a clear world-knowledge ceiling compared to 3B–7B models; long-tail factual hallucinations still occur.
+3. **Suboptimal Early Web Ratio**: Spending the first `8.11B` tokens on `47.5%` web text left compute efficiency on the table (directly fixed in V7's 85% serious-corpus policy).
+4. **Fixed Single-Pass Depth & 2K Pretrain Window**: V6.1 runs exactly 1 forward pass per token (no adaptive test-time compute) and was pretrained at `T=2048`.
+5. **Lightweight SFT Only**: V6.1 received 3,000 steps of SFT (no RLVR or tool-calling alignment yet), leaving room for stronger instruction following and refusal calibration.
+6. **Dense Compute Execution**: Although `~89%` of ALIF neurons fire `0`, both PyTorch and WebGPU currently execute dense matrix math rather than event-driven sparse kernels.
 
 ---
 
