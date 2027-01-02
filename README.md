@@ -9,8 +9,22 @@
 [![Version](https://img.shields.io/badge/Release-v0.6.1_(Pulser_V6.1mom)-0f766e.svg)]()
 [![Params](https://img.shields.io/badge/Params-523.5M_(CN/EN/Code/Med)-informational.svg)]()
 [![State](https://img.shields.io/badge/Streaming_State-188.74_MB_Constant_O(1)-brightgreen.svg)]()
+[![Live Portal](https://img.shields.io/badge/🌐_Live_Portal-hyuangx.github.io/Pulser-0f766e.svg)](https://hyuangx.github.io/Pulser/)
 [![WebGPU Demo](https://img.shields.io/badge/WebGPU_Browser_Demo-126_tok/s_Verified-f59e0b.svg)](https://hyuangx.github.io/Pulser/webgpu/)
 [![V7 Preview](https://img.shields.io/badge/Next--Gen_Pulser_V7-1.4B--A0.5B_Training-7c3aed.svg)](#6-next-generation-preview-pulser-v7-137b-a047b)
+
+<div align="center">
+
+### 🌐 Interactive Live Portal: [**https://hyuangx.github.io/Pulser/**](https://hyuangx.github.io/Pulser/)
+
+| [**🚀 Native Browser WebGPU Demo (`126 tok/s`)**](https://hyuangx.github.io/Pulser/webgpu/) | [**🧠 Interactive Architecture Explainer**](https://hyuangx.github.io/Pulser/explainer/) | [**⚡ Next-Gen Pulser V7 Preview (`1.37B-A0.47B`, In Training)**](#6-next-generation-preview-pulser-v7-137b-a047b) |
+| :---: | :---: | :---: |
+
+</div>
+
+> [!IMPORTANT]
+> **⚡ Next-Generation Preview · Pulser V7 (`V7-1.4B-A0.5B`) is Actively Training!**  
+> Building directly on V6.1mom's zero-attention hard `0/1` ALIF & constant `188.74 MB` frozen `MoM v2`, **Pulser V7** introduces **Spike-Driven `40×384` Micro-Column Sparse FFN (`1.37B` total / `0.47B` active, `4.0×` world-knowledge shelf)** + an **Adaptive `1..24`-Loop Cortical-Hippocampal Thinking Core (`loop_emb[r]` + strictly read-only multi-hop MoM)** + **85% High-Density Serious Corpus training**. Early blind evals already show **`~1.4×–1.5×` sample efficiency** over V6.1mom and three consecutive strictly monotonic multi-loop gains **`R4 < R2 < R1`** (see [Section 6](#6-next-generation-preview-pulser-v7-137b-a047b)).
 
 ---
 

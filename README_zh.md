@@ -9,8 +9,22 @@
 [![Version](https://img.shields.io/badge/Release-v0.6.1_(Pulser_V6.1mom)-0f766e.svg)]()
 [![Params](https://img.shields.io/badge/参数量-523.5M_(双语+代码+医学)-informational.svg)]()
 [![State](https://img.shields.io/badge/流式状态-188.74_MB_恒定_O(1)-brightgreen.svg)]()
+[![Live Portal](https://img.shields.io/badge/🌐_在线体验与原理门户-hyuangx.github.io/Pulser-0f766e.svg)](https://hyuangx.github.io/Pulser/)
 [![WebGPU Demo](https://img.shields.io/badge/WebGPU_在线推理-实测_126_tok/s-f59e0b.svg)](https://hyuangx.github.io/Pulser/webgpu/)
 [![V7 Preview](https://img.shields.io/badge/下一代_Pulser_V7-1.4B--A0.5B_训练中-7c3aed.svg)](#6-下一代架构预告pulser-v7137b-a047b)
+
+<div align="center">
+
+### 🌐 在线交互门户：[**https://hyuangx.github.io/Pulser/**](https://hyuangx.github.io/Pulser/)
+
+| [**🚀 WebGPU 浏览器零后端推理（实测 126 tok/s）**](https://hyuangx.github.io/Pulser/webgpu/) | [**🧠 交互式架构原理解析**](https://hyuangx.github.io/Pulser/explainer/) | [**⚡ 下一代 Pulser V7 预告（1.37B-A0.47B 训练中）**](#6-下一代架构预告pulser-v7137b-a047b) |
+| :---: | :---: | :---: |
+
+</div>
+
+> [!IMPORTANT]
+> **⚡ 下一代架构预告 · Pulser V7（`V7-1.4B-A0.5B`）正在全速训练中！**  
+> 在完整继承零注意力硬 `0/1` ALIF 与 `188.74 MB` 冻结 `MoM v2` 的基础上，**Pulser V7** 引入 **40×384 脉冲驱动微柱稀疏 FFN（`1.37B` 总参 / `0.47B` 单轮激活，`4.0×` 知识容量）** + **自适应 `1..24` 轮皮层-海马循环思考核（`loop_emb[r]` + 严格只读多跳 MoM）** + **85% 高密严肃语料优先策略**。早期盲测已展现出 **`~1.4×–1.5×` 样本效率优势**，并在 `4,500 / 5,000 / 6,000` 步连续跑出**严格单调多微步增益 `R4 < R2 < R1`**（详看 [第 6 节](#6-下一代架构预告pulser-v7137b-a047b)）。
 
 ---
 

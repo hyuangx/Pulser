@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pulser V6.1mom — Zero-Attention Spiking LLM (WebGPU & Explainer)</title>
+<title>Pulser — Zero-Attention Spiking LLM (WebGPU · Explainer · V7 Preview)</title>
 <style>
-  :root { --bg:#f7f6f2; --card:#fff; --ink:#171715; --muted:#5f5e58; --border:#e3e0d7; --accent:#0f766e; }
+  :root { --bg:#f7f6f2; --card:#fff; --ink:#171715; --muted:#5f5e58; --border:#e3e0d7; --accent:#0f766e; --v7:#6d28d9; --v7bg:#f5f3ff; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
-  .wrap { max-width:880px; width:100%; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:28px 20px; }
+  .wrap { max-width:940px; width:100%; }
   .head-row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
   .eyebrow { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--muted); letter-spacing:.04em; }
-  .lang-btn { font-family:ui-monospace,Menlo,monospace; font-size:12px; padding:5px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--ink); cursor:pointer; }
-  .lang-btn:hover { border-color:var(--accent); color:var(--accent); }
-  h1 { margin:8px 0 10px; font-size:32px; }
-  .lead { color:var(--muted); font-size:15px; line-height:1.65; margin-bottom:26px; }
+  .head-actions { display:flex; gap:8px; align-items:center; }
+  .lang-btn, .gh-btn { font-family:ui-monospace,Menlo,monospace; font-size:12px; padding:5px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--ink); cursor:pointer; text-decoration:none; }
+  .lang-btn:hover, .gh-btn:hover { border-color:var(--accent); color:var(--accent); }
+  h1 { margin:10px 0 10px; font-size:34px; }
+  .lead { color:var(--muted); font-size:15px; line-height:1.65; margin-bottom:24px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
   .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; text-decoration:none; color:inherit; display:flex; flex-direction:column; gap:10px; transition:transform .12s,border-color .12s; }
   .card:hover { transform:translateY(-2px); border-color:var(--accent); }
@@ -22,19 +23,33 @@
   .card h2 { margin:0; font-size:20px; }
   .card p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
   .cta { margin-top:auto; padding-top:8px; color:var(--accent); font-weight:600; font-size:14px; }
+  .v7-banner { margin-top:18px; background:var(--v7bg); border:1px solid #ddd6fe; border-radius:14px; padding:20px 22px; }
+  .v7-top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .v7-tag { font-family:ui-monospace,Menlo,monospace; font-size:11px; padding:3px 9px; border-radius:999px; background:#ede9fe; color:var(--v7); font-weight:700; }
+  .v7-banner h2 { margin:0 0 8px; font-size:19px; color:#3b0764; }
+  .v7-banner p { margin:0 0 12px; font-size:14px; line-height:1.65; color:#4c1d95; }
+  .v7-pills { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .v7-pill { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; padding:4px 9px; border-radius:7px; background:#fff; border:1px solid #ddd6fe; color:#4c1d95; }
+  .v7-link { color:var(--v7); font-weight:600; font-size:13.5px; text-decoration:none; }
+  .v7-link:hover { text-decoration:underline; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="head-row">
     <div class="eyebrow">PULSER PROJECT · APACHE-2.0 · ZERO SELF-ATTENTION · ZERO KV CACHE</div>
-    <button class="lang-btn" id="btnLang">EN / 中文</button>
+    <div class="head-actions">
+      <a class="gh-btn" id="archBtn" href="https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md" target="_blank" rel="noopener">数学与架构</a>
+      <a class="gh-btn" href="https://github.com/hyuangx/Pulser" target="_blank" rel="noopener">GitHub</a>
+      <button class="lang-btn" id="btnLang">Switch to English</button>
+    </div>
   </div>
   <h1>Pulser V6.1mom (523.5M)</h1>
   <p class="lead" id="leadTxt"></p>
+
   <div class="grid">
     <a class="card" href="./webgpu/">
-      <span class="tag">LIVE WEBGPU DEMO · ~126 TOK/S</span>
+      <span class="tag">LIVE WEBGPU DEMO · 126 TOK/S</span>
       <h2 id="c1Title"></h2>
       <p id="c1Body"></p>
       <span class="cta" id="c1Cta"></span>
@@ -46,27 +61,65 @@
       <span class="cta" id="c2Cta"></span>
     </a>
   </div>
+
+  <section class="v7-banner">
+    <div class="v7-top">
+      <span class="v7-tag" id="v7Tag"></span>
+      <a class="v7-link" id="v7Link" href="https://github.com/hyuangx/Pulser/blob/main/README_zh.md#6-下一代架构预告pulser-v7137b-a047b" target="_blank" rel="noopener"></a>
+    </div>
+    <h2 id="v7Title"></h2>
+    <p id="v7Body"></p>
+    <div class="v7-pills" id="v7Pills"></div>
+  </section>
 </div>
 <script>
 const COPY = {
   zh: {
-    lead: '完全抛弃 Transformer Self-Attention 与 KV Cache 的双语脉冲大模型：18 层硬 0/1 ALIF 脉冲皮层柱 + 恒定 188.74 MB O(1) 键寻址稀疏混合记忆 MoM v2。',
+    archLbl: '数学与架构',
+    archHref: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md',
+    lead: '完全抛弃 Transformer Self-Attention 与 KV Cache 的双语脉冲大模型：18 层硬 0/1 ALIF 脉冲皮层柱 + 恒定 188.74 MB O(1) 键寻址稀疏冻结混合记忆 MoM v2（Python 盲测 0.5057 BPB 反超 4T SmolLM2-360M）。',
     c1Title: '🚀 WebGPU 浏览器原生推理',
-    c1Body: '零后端、纯本地显卡运行 523.5M 双语对话模型（Hybrid Q4/Q8 ~329 MiB 分片），实时可视化 18 层脉冲发放率与 9-Bank × 32-Slot 冻结记忆路由。',
+    c1Body: '零后端、纯本地显卡运行 523.5M 双语对话模型（Hybrid Q4/Q8 ~329 MiB 分片，Apple Metal-3 实测 126 tok/s），实时可视化 18 层脉冲发放率与 9-Bank × 32-Slot 冻结记忆路由。',
     c1Cta: '立即在浏览器中体验 →',
     c2Title: '🧠 交互式架构原理解析',
     c2Body: '动态拆解硬 0/1 ALIF 脉冲皮层柱、键寻址稀疏冻结 MoM v2（30 槽零衰减保护）与 WY 分块 Tensor Core Delta-Rule 原理。',
     c2Cta: '打开交互式原理演示 →',
+    v7Tag: '⚡ 下一代架构预告 · IN TRAINING NOW',
+    v7Title: 'Pulser V7（V7-1.4B-A0.5B）— 脉冲稀疏专家 + 自适应 1..24 轮隐空间循环思考核',
+    v7Body: '直击 V6.1 的 523M 容量天花板与单轮固定深度：将 40 个硬 0/1 ALIF 皮层柱 1 对 1 生物耦合到 40×384 稀疏微柱 FFN（总参跃升至 1.37B / 单轮激活反降至 0.47B），并在 L6..L11 引入零初始化跳次嵌入 loop_emb[r] 与严格只读多跳 MoM 思考核，配合 85% 高密严肃语料正在 RTX PRO 5000 全速长训中！',
+    v7Pills: [
+      '1.37B 总参 / 0.47B 激活 (4.0× 知识库)',
+      '1..24 轮自适应循环思考核 (E[R]=2.25)',
+      '早期 ~1.4×–1.5× 样本效率领先 V6.1',
+      '连续 3 轮严格单调 R4 < R2 < R1',
+      '85% 高密严肃语料 · 0 Attention',
+    ],
+    v7Link: '查看 V7 完整路线与实测战报 →',
+    v7Href: 'https://github.com/hyuangx/Pulser/blob/main/README_zh.md#6-下一代架构预告pulser-v7137b-a047b',
     btn: 'Switch to English',
   },
   en: {
-    lead: 'A zero-attention, zero-KV-cache bilingual spiking LLM: 18 layers of hard 0/1 ALIF cortical columns + constant 188.74 MB O(1) Key-Addressed Frozen Mixture-of-Memories (MoM v2).',
+    archLbl: 'Architecture & Math',
+    archHref: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE.md',
+    lead: 'A zero-attention, zero-KV-cache bilingual spiking LLM: 18 layers of hard 0/1 ALIF cortical columns + constant 188.74 MB O(1) Key-Addressed Frozen Mixture-of-Memories (MoM v2), achieving 0.5057 BPB on Python (surpassing 4T SmolLM2-360M).',
     c1Title: '🚀 Native Browser WebGPU Demo',
-    c1Body: 'Zero-backend local GPU inference for the 523.5M bilingual chat model (Hybrid Q4/Q8 ~329 MiB shards), with live 18-layer ALIF firing bars and 9×32 frozen MoM slot telemetry.',
+    c1Body: 'Zero-backend local GPU inference for the 523.5M bilingual chat model (Hybrid Q4/Q8 ~329 MiB shards, 126 tok/s on Apple Metal-3), with live 18-layer ALIF firing bars and 9×32 frozen MoM slot telemetry.',
     c1Cta: 'Launch WebGPU Chat →',
     c2Title: '🧠 Interactive Architecture Explainer',
     c2Body: 'Visual deep-dive into hard 0/1 ALIF spiking columns, 30-slot zero-decay frozen MoM v2 routing, and chunkwise WY Tensor Core Delta-Rule.',
     c2Cta: 'Open Interactive Explainer →',
+    v7Tag: '⚡ NEXT-GEN PREVIEW · IN TRAINING NOW',
+    v7Title: 'Pulser V7 (V7-1.4B-A0.5B) — Spike-Driven Sparse FFN + Adaptive 1..24-Loop Thinking Core',
+    v7Body: 'Directly breaking V6.1’s 523M dense ceiling and fixed 1-pass depth: 1-to-1 biological coupling from 40 hard 0/1 ALIF columns to 40×384 sparse micro-column experts (1.37B total / 0.47B active, 4.0× knowledge shelf) + an adaptive L6..L11 Thinking Core with zero-init loop_emb[r] and strictly read-only multi-hop MoM queries, actively training on 85% high-density serious corpora!',
+    v7Pills: [
+      '1.37B Total / 0.47B Active (4.0× Shelf)',
+      'Adaptive 1..24-Loop Thinking Core (E[R]=2.25)',
+      '~1.4×–1.5× Early Data Efficiency vs V6.1',
+      '3 Consecutive Monotonic R4 < R2 < R1 Evals',
+      '85% Serious Corpus · Zero Attention',
+    ],
+    v7Link: 'Read Full V7 Preview & Live Telemetry →',
+    v7Href: 'https://github.com/hyuangx/Pulser/blob/main/README.md#6-next-generation-preview-pulser-v7-137b-a047b',
     btn: '切换中文',
   },
 };
@@ -74,6 +127,8 @@ let lang = localStorage.getItem('pulser-lang') || (navigator.language.toLowerCas
 function render() {
   const c = COPY[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.getElementById('archBtn').textContent = c.archLbl;
+  document.getElementById('archBtn').href = c.archHref;
   document.getElementById('leadTxt').textContent = c.lead;
   document.getElementById('c1Title').textContent = c.c1Title;
   document.getElementById('c1Body').textContent = c.c1Body;
@@ -81,6 +136,12 @@ function render() {
   document.getElementById('c2Title').textContent = c.c2Title;
   document.getElementById('c2Body').textContent = c.c2Body;
   document.getElementById('c2Cta').textContent = c.c2Cta;
+  document.getElementById('v7Tag').textContent = c.v7Tag;
+  document.getElementById('v7Title').textContent = c.v7Title;
+  document.getElementById('v7Body').textContent = c.v7Body;
+  document.getElementById('v7Link').textContent = c.v7Link;
+  document.getElementById('v7Link').href = c.v7Href;
+  document.getElementById('v7Pills').innerHTML = c.v7Pills.map(p => `<span class="v7-pill">${p}</span>`).join('');
   document.getElementById('btnLang').textContent = c.btn;
 }
 document.getElementById('btnLang').addEventListener('click', () => {
