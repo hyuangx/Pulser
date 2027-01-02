@@ -103,7 +103,7 @@ k_t &= \mathrm{norm}\!\left(\mathrm{ShortConv}_k(W_k \bar{h}_{t-1})\right) \in \
 q_t = \mathrm{norm}\!\left(\mathrm{ShortConv}_q(W_q \bar{h}_t)\right) \in \mathbb{R}^{20 \times 128} \\
 v_t &= \begin{cases}
 \mathrm{ShortConv}_v(W_v \bar{h}_t), & b < 8 \text{（语义记忆体）} \\
-\mathrm{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{（末层词表直拷记忆体 } \texttt{lexical\_mode}\text{）}
+\mathrm{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{（末层词表直拷记忆体）}
 \end{cases}
 \end{aligned}
 $$
@@ -195,7 +195,7 @@ $$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g
 
 1. **脉冲驱动微柱稀疏 FFN（`40 × 384 top-6 + d_shared=1024`，1 对 1 耦合 ALIF 40 列脉冲密度 $c_t \in [0,1]^{40}$）**：
    $$\ell^{\text{ffn}}_t = W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad \mathcal{I}_t = \mathrm{TopK}_6(\sigma(\ell^{\text{ffn}}_t)), \qquad y_t = \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)$$
-2. **自适应 `1..24` 轮皮层-海马循环思考核（`L6..L11` + 零初始化跳次嵌入 $p_r = \texttt{loop\_emb}[r]$ + 收缩阻尼残差 + 只读多跳 MoM）**：
+2. **自适应 `1..24` 轮皮层-海马循环思考核（`L6..L11` + 零初始化跳次嵌入 $p_r = E_{\mathrm{loop}}[r]$ + 收缩阻尼残差 + 只读多跳 MoM）**：
    $$
    \begin{aligned}
    h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
