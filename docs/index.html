@@ -3,152 +3,503 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pulser — Zero-Attention Spiking LLM (WebGPU · Explainer · V7 Preview)</title>
+<title>Pulser — Zero-Attention Spiking Language Models</title>
 <style>
-  :root { --bg:#f7f6f2; --card:#fff; --ink:#171715; --muted:#5f5e58; --border:#e3e0d7; --accent:#0f766e; --v7:#6d28d9; --v7bg:#f5f3ff; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:28px 20px; }
-  .wrap { max-width:940px; width:100%; }
-  .head-row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
-  .eyebrow { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--muted); letter-spacing:.04em; }
-  .head-actions { display:flex; gap:8px; align-items:center; }
-  .lang-btn, .gh-btn { font-family:ui-monospace,Menlo,monospace; font-size:12px; padding:5px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--ink); cursor:pointer; text-decoration:none; }
-  .lang-btn:hover, .gh-btn:hover { border-color:var(--accent); color:var(--accent); }
-  h1 { margin:10px 0 10px; font-size:34px; }
-  .lead { color:var(--muted); font-size:15px; line-height:1.65; margin-bottom:24px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; text-decoration:none; color:inherit; display:flex; flex-direction:column; gap:10px; transition:transform .12s,border-color .12s; }
-  .card:hover { transform:translateY(-2px); border-color:var(--accent); }
-  .tag { display:inline-block; align-self:flex-start; font-family:ui-monospace,Menlo,monospace; font-size:11px; padding:3px 8px; border-radius:999px; background:#ccfbf1; color:var(--accent); font-weight:600; }
-  .card h2 { margin:0; font-size:20px; }
-  .card p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
-  .cta { margin-top:auto; padding-top:8px; color:var(--accent); font-weight:600; font-size:14px; }
-  .v7-banner { margin-top:18px; background:var(--v7bg); border:1px solid #ddd6fe; border-radius:14px; padding:20px 22px; }
-  .v7-top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
-  .v7-tag { font-family:ui-monospace,Menlo,monospace; font-size:11px; padding:3px 9px; border-radius:999px; background:#ede9fe; color:var(--v7); font-weight:700; }
-  .v7-banner h2 { margin:0 0 8px; font-size:19px; color:#3b0764; }
-  .v7-banner p { margin:0 0 12px; font-size:14px; line-height:1.65; color:#4c1d95; }
-  .v7-pills { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-  .v7-pill { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; padding:4px 9px; border-radius:7px; background:#fff; border:1px solid #ddd6fe; color:#4c1d95; }
-  .v7-link { color:var(--v7); font-weight:600; font-size:13.5px; text-decoration:none; }
-  .v7-link:hover { text-decoration:underline; }
+  :root {
+    --paper: #fdfcf9;
+    --ink: #1b1b19;
+    --muted: #57554e;
+    --rule: #d6d1c4;
+    --rule-strong: #1b1b19;
+    --accent: #1d3b5c;
+    --code-bg: #f5f3ec;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 44px 24px 72px;
+  }
+  .top-utility {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 36px;
+  }
+  .lang-switch {
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  header.paper-head {
+    text-align: center;
+    margin-bottom: 34px;
+  }
+  header.paper-head h1 {
+    margin: 0 0 10px;
+    font-size: 29px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    margin: 0 0 16px;
+    font-size: 16px;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .authors {
+    font-size: 14.5px;
+    margin: 0 0 4px;
+  }
+  .meta-line {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 22px;
+  }
+  nav.paper-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  nav.paper-links a {
+    color: var(--accent);
+    text-decoration: none;
+    padding: 3px 2px;
+    border-bottom: 1px solid transparent;
+  }
+  nav.paper-links a:hover {
+    border-bottom-color: var(--accent);
+  }
+  nav.paper-links a.primary-link {
+    font-weight: 700;
+    color: var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .abstract {
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 18px 0;
+    margin-bottom: 32px;
+  }
+  .abstract-label {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+  .abstract p {
+    margin: 0;
+    font-size: 15px;
+    text-align: justify;
+  }
+  section {
+    margin-bottom: 34px;
+  }
+  h2 {
+    font-size: 19px;
+    font-weight: 700;
+    margin: 0 0 12px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--rule);
+  }
+  h2 .sec-num {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--muted);
+    margin-right: 8px;
+    font-weight: 400;
+  }
+  p { margin: 0 0 12px; }
+  ol.artifact-list {
+    margin: 0;
+    padding-left: 20px;
+  }
+  ol.artifact-list li {
+    margin-bottom: 14px;
+  }
+  ol.artifact-list a {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  ol.artifact-list a:hover { border-bottom-color: var(--accent); }
+  .artifact-desc {
+    display: block;
+    font-size: 14.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  /* Classic LaTeX Booktabs three-line table */
+  .table-wrap { overflow-x: auto; margin: 14px 0 8px; }
+  table.booktabs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
+  }
+  table.booktabs thead th {
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule-strong);
+    white-space: nowrap;
+  }
+  table.booktabs thead th.num,
+  table.booktabs tbody td.num {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  table.booktabs tbody td {
+    padding: 7px 10px;
+  }
+  table.booktabs tbody tr.highlight td {
+    font-weight: 700;
+    background: #f6f4ec;
+  }
+  .caption {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  ul.plain-list {
+    margin: 8px 0 12px;
+    padding-left: 20px;
+  }
+  ul.plain-list li {
+    margin-bottom: 6px;
+    font-size: 15px;
+  }
+  .note-box {
+    border-left: 3px solid var(--accent);
+    padding: 8px 14px;
+    background: var(--code-bg);
+    font-size: 14.5px;
+    color: var(--ink);
+    margin: 14px 0;
+  }
+  .bib-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .copy-btn {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    padding: 3px 9px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { border-color: var(--ink); }
+  pre.bibtex {
+    margin: 0;
+    padding: 14px 16px;
+    background: var(--code-bg);
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  footer {
+    margin-top: 42px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  footer a { color: var(--muted); }
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: var(--code-bg);
+    padding: 1px 4px;
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="head-row">
-    <div class="eyebrow">PULSER PROJECT · APACHE-2.0 · ZERO SELF-ATTENTION · ZERO KV CACHE</div>
-    <div class="head-actions">
-      <a class="gh-btn" id="archBtn" href="https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md" target="_blank" rel="noopener">数学与架构</a>
-      <a class="gh-btn" href="https://github.com/hyuangx/Pulser" target="_blank" rel="noopener">GitHub</a>
-      <button class="lang-btn" id="btnLang">Switch to English</button>
-    </div>
-  </div>
-  <h1>Pulser V6.1mom (523.5M)</h1>
-  <p class="lead" id="leadTxt"></p>
-
-  <div class="grid">
-    <a class="card" href="./webgpu/">
-      <span class="tag">LIVE WEBGPU DEMO · 126 TOK/S</span>
-      <h2 id="c1Title"></h2>
-      <p id="c1Body"></p>
-      <span class="cta" id="c1Cta"></span>
-    </a>
-    <a class="card" href="./explainer/">
-      <span class="tag">INTERACTIVE EXPLAINER</span>
-      <h2 id="c2Title"></h2>
-      <p id="c2Body"></p>
-      <span class="cta" id="c2Cta"></span>
-    </a>
+<div class="page">
+  <div class="top-utility">
+    <span>PULSER TECHNICAL REPORT &amp; ARTIFACTS · v0.6.1</span>
+    <button class="lang-switch" id="btnLang">English</button>
   </div>
 
-  <section class="v7-banner">
-    <div class="v7-top">
-      <span class="v7-tag" id="v7Tag"></span>
-      <a class="v7-link" id="v7Link" href="https://github.com/hyuangx/Pulser/blob/main/README_zh.md#6-下一代架构预告pulser-v7137b-a047b" target="_blank" rel="noopener"></a>
-    </div>
-    <h2 id="v7Title"></h2>
-    <p id="v7Body"></p>
-    <div class="v7-pills" id="v7Pills"></div>
+  <header class="paper-head">
+    <h1 id="pTitle"></h1>
+    <p class="subtitle" id="pSub"></p>
+    <p class="authors" id="pAuthors"></p>
+    <p class="meta-line" id="pMeta"></p>
+    <nav class="paper-links" id="pLinks"></nav>
+  </header>
+
+  <div class="abstract">
+    <div class="abstract-label" id="absLabel"></div>
+    <p id="absText"></p>
+  </div>
+
+  <section>
+    <h2><span class="sec-num">§ 1</span><span id="s1Head"></span></h2>
+    <ol class="artifact-list" id="artifactList"></ol>
   </section>
+
+  <section>
+    <h2><span class="sec-num">§ 2</span><span id="s2Head"></span></h2>
+    <div class="table-wrap">
+      <table class="booktabs">
+        <thead id="tblHead"></thead>
+        <tbody id="tblBody"></tbody>
+      </table>
+    </div>
+    <p class="caption" id="tblCap"></p>
+    <div class="note-box" id="limitNote"></div>
+  </section>
+
+  <section>
+    <h2><span class="sec-num">§ 3</span><span id="s3Head"></span></h2>
+    <p id="v7Intro"></p>
+    <ul class="plain-list" id="v7List"></ul>
+    <p id="v7Status"></p>
+  </section>
+
+  <section>
+    <div class="bib-head">
+      <h2 style="margin:0;border:none;padding:0;"><span class="sec-num">§ 4</span><span id="s4Head"></span></h2>
+      <button class="copy-btn" id="btnCopyBib">Copy BibTeX</button>
+    </div>
+    <pre class="bibtex" id="bibBlock">@software{huang2027pulser,
+  author  = {Huang, Liang},
+  title   = {Pulser: Zero-Attention Bilingual Spiking LLM with Key-Addressed Frozen Mixture-of-Memories and Native WebGPU Inference},
+  version = {0.6.1},
+  year    = {2027},
+  month   = jan,
+  url     = {https://github.com/hyuangx/Pulser},
+  note    = {Contact: 15201920@qq.com; Portal: https://hyuangx.github.io/Pulser/}
+}</pre>
+  </section>
+
+  <footer>
+    <span>Apache License 2.0 · Zero Self-Attention · Zero KV Cache</span>
+    <span><a href="https://github.com/hyuangx/Pulser" target="_blank" rel="noopener">github.com/hyuangx/Pulser</a></span>
+  </footer>
 </div>
+
 <script>
 const COPY = {
   zh: {
-    archLbl: '数学与架构',
-    archHref: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md',
-    lead: '完全抛弃 Transformer Self-Attention 与 KV Cache 的双语脉冲大模型：18 层硬 0/1 ALIF 脉冲皮层柱 + 恒定 188.74 MB O(1) 键寻址稀疏冻结混合记忆 MoM v2（Python 盲测 0.5057 BPB 反超 4T SmolLM2-360M）。',
-    c1Title: '🚀 WebGPU 浏览器原生推理',
-    c1Body: '零后端、纯本地显卡运行 523.5M 双语对话模型（Hybrid Q4/Q8 ~329 MiB 分片，Apple Metal-3 实测 126 tok/s），实时可视化 18 层脉冲发放率与 9-Bank × 32-Slot 冻结记忆路由。',
-    c1Cta: '立即在浏览器中体验 →',
-    c2Title: '🧠 交互式架构原理解析',
-    c2Body: '动态拆解硬 0/1 ALIF 脉冲皮层柱、键寻址稀疏冻结 MoM v2（30 槽零衰减保护）与 WY 分块 Tensor Core Delta-Rule 原理。',
-    c2Cta: '打开交互式原理演示 →',
-    v7Tag: '⚡ 下一代架构预告 · IN TRAINING NOW',
-    v7Title: 'Pulser V7（V7-1.4B-A0.5B）— 脉冲稀疏专家 + 自适应 1..24 轮隐空间循环思考核',
-    v7Body: '直击 V6.1 的 523M 容量天花板与单轮固定深度：将 40 个硬 0/1 ALIF 皮层柱 1 对 1 生物耦合到 40×384 稀疏微柱 FFN（总参跃升至 1.37B / 单轮激活反降至 0.47B），并在 L6..L11 引入零初始化跳次嵌入 loop_emb[r] 与严格只读多跳 MoM 思考核，配合 85% 高密严肃语料正在 RTX PRO 5000 全速长训中！',
-    v7Pills: [
-      '1.37B 总参 / 0.47B 激活 (4.0× 知识库)',
-      '1..24 轮自适应循环思考核 (E[R]=2.25)',
-      '早期 ~1.4×–1.5× 样本效率领先 V6.1',
-      '连续 3 轮严格单调 R4 < R2 < R1',
-      '85% 高密严肃语料 · 0 Attention',
+    btnLang: 'English',
+    title: 'Pulser：零注意力的脉冲神经网络语言模型架构',
+    sub: '硬 0/1 ALIF 脉冲皮层柱与恒定 O(1) 键寻址冻结混合快权重记忆（V6.1mom 开源与 V7 预告）',
+    authors: '黄亮（Huang Liang）',
+    meta: 'Release v0.6.1 · 2027-01-02 · Apache License 2.0 · 15201920@qq.com',
+    links: [
+      { label: '[ WebGPU 浏览器推理 ]', href: './webgpu/', primary: true },
+      { label: '[ 交互式原理解析 ]', href: './explainer/' },
+      { label: '[ 架构与数学推导 ]', href: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md', ext: true },
+      { label: '[ 完整训练实录 ]', href: 'https://github.com/hyuangx/Pulser/blob/main/README_zh.md', ext: true },
+      { label: '[ GitHub 仓库 ]', href: 'https://github.com/hyuangx/Pulser', ext: true },
+      { label: '[ 权重下载 v0.6.1 ]', href: 'https://github.com/hyuangx/Pulser/releases/tag/v0.6.1', ext: true },
     ],
-    v7Link: '查看 V7 完整路线与实测战报 →',
-    v7Href: 'https://github.com/hyuangx/Pulser/blob/main/README_zh.md#6-下一代架构预告pulser-v7137b-a047b',
-    btn: 'Switch to English',
+    absLabel: '摘要 / Abstract',
+    absText: 'Pulser 探索了一条完全抛弃 Transformer Self-Attention 与线性增长 KV Cache 的大语言模型路线。当前开源的 Pulser V6.1mom（523.5M 参数，65,536 中英双语与代码词表）将 18 层硬 0/1 ALIF 脉冲皮层柱（每步约 89% 神经元严格输出 0）与 9-Bank × 32-Slot 键寻址稀疏冻结混合记忆（MoM v2）耦合：工作记忆严格恒定在 188.74 MB，每步仅更新 2 个活跃槽位，其余 30 个槽位原地零衰减冻结。仅凭单张 250W 工作站 GPU 训练 9.75B 清洗双语语料，该模型在锁定 Python 盲测中达到 0.5057 BPB（优于 4T token 训练的 SmolLM2-360M），在 512-token 跨干扰召回上达到 94.63%，并可通过零依赖 Core WebGPU 1.0 引擎以 ~124 tok/s 在浏览器本地运行。',
+    s1Head: '交互式研究产物',
+    artifacts: [
+      {
+        title: 'Pulser V6.1mom 原生 WebGPU 浏览器推理引擎（./webgpu/）',
+        href: './webgpu/',
+        desc: '纯 Core WebGPU 1.0 WGSL 零后端实现（Hybrid Q4_0 骨干 + Q8_0 65K 词表单遍融合 LM-Head + 精确 FP32 生物与路由参数），总权重仅 329.3 MiB，浏览器显存恒定 < 600 MB；Apple Metal-3 实测 124.3 tok/s，Top-10 Logit 与 PyTorch 最大绝对误差 4.1×10⁻⁴，实时展示 18 层脉冲发放率与 9×32 槽位路由。',
+      },
+      {
+        title: 'Pulser V6mom 交互式架构与机理演示（./explainer/）',
+        href: './explainer/',
+        desc: '分步演示硬 0/1 ALIF 双生物微步动力学、键寻址读写解耦与 30 槽零衰减冻结机制、以及 WY 分块并行 Tensor Core Delta-Rule 训练核。',
+      },
+      {
+        title: '逐算子数学表示与工程代码（ARCHITECTURE_zh.md）',
+        href: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md',
+        ext: true,
+        desc: '完整给出与 PyTorch 源码及 WGSL 着色器 1:1 对应的 LaTeX 数学方程、参数账本、Moonlight-Muon 优化细节及 Apache-2.0 语料合规审计。',
+      },
+    ],
+    s2Head: '核心实测结果（单卡 250W · 9.75B 清洗语料）',
+    tblHead: ['模型 / 阶段', '参数量', '训练语料', '双语 BI ↓', '英文 ENe ↓', 'Python BPB ↓', '512 干扰召回 ↑'],
+    tblRows: [
+      ['SmolLM2-360M (Transformer 标尺)', '360M', '4,000B (纯英)', '—', '1.996 (0.580)', '0.5848', '—'],
+      ['Pulser v5 封版 (v0.5.0)', '335.4M', '14.55B (纯英)', '—', '2.444 (0.710)', '—', '—'],
+      ['Pulser V6.1mom 主干 @123k', '523.5M', '8.06B (双语)', '3.0799', '2.680 (0.790)', '0.6164', '91.70%'],
+      ['Pulser V6.1mom Plan-B 封版 (v0.6.1)', '523.5M', '9.75B (双语)', '2.8816', '2.411 (0.711)', '0.5057', '94.63%'],
+    ],
+    tblCap: '表 1：锁定盲测套件（BLIND_V6_SUITE.pt）实测对比。V6.1mom 仅使用 SmolLM2-360M 0.24% 的数据量即在 Python BPB 上领先 -0.079 BPB，且以双语模型在英文 ENe 上反超 14.55B 纯英封版 Pulser v5。',
+    limitNote: '诚实说明：本项目受限于单人单张 250W 显卡算力，9.75B 训练量远未达到工业界充分训练水平（仅为同类小模型的千分之二量级），当前封版权重仍处于严重欠训练状态，该架构的真实扩展潜力尚未完全释放。',
+    s3Head: '在研下一代架构预告：Pulser V7（V7-1.4B-A0.5B）',
+    v7Intro: '针对 V6.1mom 在 523M 稠密容量上限与单轮固定深度上的结构性约束，下一代 Pulser V7 已正式进入长训阶段：',
+    v7Items: [
+      '脉冲驱动微柱稀疏 FFN（SpikingMicroColFFN）：将 40 个硬 0/1 ALIF 皮层柱的真实脉冲发放密度 1 对 1 生物耦合至 40×384 稀疏专家（top-6 + 常驻共享分支），总参数扩至 1.37B（4.0× 知识库容量）而单轮激活参数反降至 0.47B。',
+      '自适应 1..24 轮皮层-海马循环思考核（L6..L11）：引入零初始化跳次嵌入 loop_emb[r]、收缩阻尼残差与严格只读多跳 MoM 检索（Pass 0 写入一次，后续跳次 decay=1.0, eta=0.0 零污染查询），保障 FP32 训推等价误差 < 1.4×10⁻⁶。',
+      '85% 高密严肃语料优先：吸取 V6.1 早期网页占比过高的教训，V7 主训采用 85% STEM/数学/代码/教科书/百科/医学 + 仅 15% 高分网页保底，并坚持强循环训练配比 E[R] = 2.25。',
+    ],
+    v7Status: '早期实测进度（0.393B token）：同数据量下较 V6.1mom 展现出约 1.4×–1.5× 的样本效率优势，并在 4,500 / 5,000 / 6,000 步连续三轮盲测中跑出严格单调的多微步增益（R4 < R2 < R1，插入 loop_emb 仅 758 步即增至 +0.0014 nats）。详细公式与实时进展见 README 第 6 节。',
+    s4Head: '引用格式（BibTeX）',
+    copyBtn: '复制 BibTeX',
+    copiedBtn: '已复制',
   },
   en: {
-    archLbl: 'Architecture & Math',
-    archHref: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE.md',
-    lead: 'A zero-attention, zero-KV-cache bilingual spiking LLM: 18 layers of hard 0/1 ALIF cortical columns + constant 188.74 MB O(1) Key-Addressed Frozen Mixture-of-Memories (MoM v2), achieving 0.5057 BPB on Python (surpassing 4T SmolLM2-360M).',
-    c1Title: '🚀 Native Browser WebGPU Demo',
-    c1Body: 'Zero-backend local GPU inference for the 523.5M bilingual chat model (Hybrid Q4/Q8 ~329 MiB shards, 126 tok/s on Apple Metal-3), with live 18-layer ALIF firing bars and 9×32 frozen MoM slot telemetry.',
-    c1Cta: 'Launch WebGPU Chat →',
-    c2Title: '🧠 Interactive Architecture Explainer',
-    c2Body: 'Visual deep-dive into hard 0/1 ALIF spiking columns, 30-slot zero-decay frozen MoM v2 routing, and chunkwise WY Tensor Core Delta-Rule.',
-    c2Cta: 'Open Interactive Explainer →',
-    v7Tag: '⚡ NEXT-GEN PREVIEW · IN TRAINING NOW',
-    v7Title: 'Pulser V7 (V7-1.4B-A0.5B) — Spike-Driven Sparse FFN + Adaptive 1..24-Loop Thinking Core',
-    v7Body: 'Directly breaking V6.1’s 523M dense ceiling and fixed 1-pass depth: 1-to-1 biological coupling from 40 hard 0/1 ALIF columns to 40×384 sparse micro-column experts (1.37B total / 0.47B active, 4.0× knowledge shelf) + an adaptive L6..L11 Thinking Core with zero-init loop_emb[r] and strictly read-only multi-hop MoM queries, actively training on 85% high-density serious corpora!',
-    v7Pills: [
-      '1.37B Total / 0.47B Active (4.0× Shelf)',
-      'Adaptive 1..24-Loop Thinking Core (E[R]=2.25)',
-      '~1.4×–1.5× Early Data Efficiency vs V6.1',
-      '3 Consecutive Monotonic R4 < R2 < R1 Evals',
-      '85% Serious Corpus · Zero Attention',
+    btnLang: '中文',
+    title: 'Pulser: Zero-Attention Spiking Language Models',
+    sub: 'Hard 0/1 ALIF Cortical Columns with Constant O(1) Key-Addressed Frozen Mixture-of-Memories (V6.1mom Release & V7 Preview)',
+    authors: 'Liang Huang',
+    meta: 'Release v0.6.1 · January 2, 2027 · Apache License 2.0 · 15201920@qq.com',
+    links: [
+      { label: '[ WebGPU Browser Demo ]', href: './webgpu/', primary: true },
+      { label: '[ Interactive Explainer ]', href: './explainer/' },
+      { label: '[ Architecture & Math ]', href: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE.md', ext: true },
+      { label: '[ Full Training Report ]', href: 'https://github.com/hyuangx/Pulser/blob/main/README.md', ext: true },
+      { label: '[ GitHub Repository ]', href: 'https://github.com/hyuangx/Pulser', ext: true },
+      { label: '[ Weights v0.6.1 ]', href: 'https://github.com/hyuangx/Pulser/releases/tag/v0.6.1', ext: true },
     ],
-    v7Link: 'Read Full V7 Preview & Live Telemetry →',
-    v7Href: 'https://github.com/hyuangx/Pulser/blob/main/README.md#6-next-generation-preview-pulser-v7-137b-a047b',
-    btn: '切换中文',
+    absLabel: 'Abstract',
+    absText: 'Pulser investigates a clean-room language modeling architecture with zero Transformer self-attention and zero linear-growth KV cache. The open-sourced Pulser V6.1mom (523.5M parameters, 65,536 bilingual CN/EN/Code vocabulary) couples 18 layers of hard 0/1 ALIF spiking cortical columns (~89% exact binary zeros per step) with 9 banks of 32-slot Key-Addressed Frozen Mixture-of-Memories (MoM v2): recurrent working state remains strictly constant at 188.74 MB regardless of sequence length, updating only 2 active slots per token while freezing the remaining 30 slots at exact decay=1.0. Trained from scratch on a single 250W workstation GPU for only 9.75B permissive tokens, V6.1mom achieves 0.5057 BPB on locked Python evaluation (surpassing 4T-token SmolLM2-360M), 94.63% exact recall across 512 distracting tokens, and runs natively in-browser via zero-dependency Core WebGPU 1.0 at ~124 tok/s.',
+    s1Head: 'Interactive Artifacts & Documentation',
+    artifacts: [
+      {
+        title: 'Pulser V6.1mom Native Browser WebGPU Engine (./webgpu/)',
+        href: './webgpu/',
+        desc: 'Zero-dependency Core WebGPU 1.0 WGSL streaming inference (Hybrid Q4_0 backbone + Q8_0 65K single-pass fused LM-head + exact FP32 bio/routers). Total weight bundle is 329.3 MiB (< 600 MB VRAM total), verified at 124.3 tok/s on Apple Metal-3 with 4.1×10⁻⁴ max Top-10 logit diff against PyTorch, featuring live 18-layer ALIF firing and 9×32 MoM slot telemetry.',
+      },
+      {
+        title: 'Interactive Architecture Explainer (./explainer/)',
+        href: './explainer/',
+        desc: 'Step-by-step visual breakdown of two-microstep hard 0/1 ALIF columns, decoupled key-addressed 30-slot frozen MoM routing, and chunkwise WY Tensor Core Delta-Rule training.',
+      },
+      {
+        title: 'Exact Mathematical Formulation (ARCHITECTURE.md)',
+        href: 'https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE.md',
+        ext: true,
+        desc: 'Operator-by-operator LaTeX equations matching PyTorch and WGSL kernels 1-to-1, full parameter ledger, Moonlight-Muon optimizer details, and Apache-2.0 data audit.',
+      },
+    ],
+    s2Head: 'Empirical Benchmarks (Single 250W GPU · 9.75B Tokens)',
+    tblHead: ['Model / Checkpoint', 'Params', 'Tokens', 'Bilingual BI ↓', 'EN Edu ↓', 'Python BPB ↓', '512-Dist Recall ↑'],
+    tblRows: [
+      ['SmolLM2-360M (Transformer Ruler)', '360M', '4,000B (EN)', '—', '1.996 (0.580)', '0.5848', '—'],
+      ['Pulser v5 Sealed (v0.5.0)', '335.4M', '14.55B (EN)', '—', '2.444 (0.710)', '—', '—'],
+      ['Pulser V6.1mom WSD Trunk @123k', '523.5M', '8.06B (CN/EN)', '3.0799', '2.680 (0.790)', '0.6164', '91.70%'],
+      ['Pulser V6.1mom Plan-B Sealed (v0.6.1)', '523.5M', '9.75B (CN/EN)', '2.8816', '2.411 (0.711)', '0.5057', '94.63%'],
+    ],
+    tblCap: 'Table 1: Locked blind evaluation suite (BLIND_V6_SUITE.pt). With 0.24% of SmolLM2-360M’s training tokens, bilingual V6.1mom improves Python BPB by -0.079 BPB and surpasses 14.55B English-only Pulser v5 on English Edu.',
+    limitNote: 'Candid Limitation Note: Due to severe single-GPU compute constraints (one 250W workstation GPU), 9.75B tokens is orders of magnitude below standard industrial training budgets (100B–1T+). Loss was still actively decreasing at seal time; this release represents a compute-starved proof-of-concept whose full architectural scaling potential remains largely untapped.',
+    s3Head: 'Ongoing Research: Pulser V7 (V7-1.4B-A0.5B)',
+    v7Intro: 'To overcome V6.1mom’s 523M dense capacity ceiling and fixed 1-pass depth, the next-generation Pulser V7 architecture is now actively training:',
+    v7Items: [
+      'Spike-Driven Micro-Column Sparse FFN (SpikingMicroColFFN): 1-to-1 biological excitation coupling from 40 hard 0/1 ALIF cortical columns to 40×384 SwiGLU experts (top-6 + shared branch), expanding total knowledge capacity to 1.37B (4.0× V6.1) while reducing active 1-pass parameters to 0.47B.',
+      'Adaptive 1..24-Loop Cortical-Hippocampal Thinking Core (L6..L11): Zero-init hop embeddings loop_emb[r], contractive damped residual refinement, and strictly read-only multi-hop MoM recall (write once on Pass 0, decay=1.0 & eta=0.0 on inner hops), preserving exact FP32 train-vs-stream equivalence (< 1.4×10⁻⁶).',
+      '85% High-Density Serious Corpus Policy: Applying our V6.1 Plan-B lesson from step zero (85% STEM/Math/Code/Textbooks/Wiki/Medical + 15% high-score web anchor) with strong adaptive multi-loop sampling (E[R] = 2.25).',
+    ],
+    v7Status: 'Early verified telemetry (0.393B tokens): ~1.4×–1.5× sample efficiency over V6.1mom at matched token budgets, with three consecutive strictly monotonic multi-loop evaluations (R4 < R2 < R1, reaching +0.0014 nats just 758 steps after hot-plugging loop_emb). See README Section 6 for full details.',
+    s4Head: 'Citation',
+    copyBtn: 'Copy BibTeX',
+    copiedBtn: 'Copied',
   },
 };
+
 let lang = localStorage.getItem('pulser-lang') || (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+
 function render() {
   const c = COPY[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  document.getElementById('archBtn').textContent = c.archLbl;
-  document.getElementById('archBtn').href = c.archHref;
-  document.getElementById('leadTxt').textContent = c.lead;
-  document.getElementById('c1Title').textContent = c.c1Title;
-  document.getElementById('c1Body').textContent = c.c1Body;
-  document.getElementById('c1Cta').textContent = c.c1Cta;
-  document.getElementById('c2Title').textContent = c.c2Title;
-  document.getElementById('c2Body').textContent = c.c2Body;
-  document.getElementById('c2Cta').textContent = c.c2Cta;
-  document.getElementById('v7Tag').textContent = c.v7Tag;
-  document.getElementById('v7Title').textContent = c.v7Title;
-  document.getElementById('v7Body').textContent = c.v7Body;
-  document.getElementById('v7Link').textContent = c.v7Link;
-  document.getElementById('v7Link').href = c.v7Href;
-  document.getElementById('v7Pills').innerHTML = c.v7Pills.map(p => `<span class="v7-pill">${p}</span>`).join('');
-  document.getElementById('btnLang').textContent = c.btn;
+  document.getElementById('btnLang').textContent = c.btnLang;
+  document.getElementById('pTitle').textContent = c.title;
+  document.getElementById('pSub').textContent = c.sub;
+  document.getElementById('pAuthors').textContent = c.authors;
+  document.getElementById('pMeta').textContent = c.meta;
+
+  const nav = document.getElementById('pLinks');
+  nav.innerHTML = c.links.map(l =>
+    `<a href="${l.href}" class="${l.primary ? 'primary-link' : ''}" ${l.ext ? 'target="_blank" rel="noopener"' : ''}>${l.label}</a>`
+  ).join('');
+
+  document.getElementById('absLabel').textContent = c.absLabel;
+  document.getElementById('absText').textContent = c.absText;
+  document.getElementById('s1Head').textContent = c.s1Head;
+  document.getElementById('artifactList').innerHTML = c.artifacts.map(a =>
+    `<li><a href="${a.href}" ${a.ext ? 'target="_blank" rel="noopener"' : ''}>${a.title}</a><span class="artifact-desc">${a.desc}</span></li>`
+  ).join('');
+
+  document.getElementById('s2Head').textContent = c.s2Head;
+  document.getElementById('tblHead').innerHTML = '<tr>' + c.tblHead.map((h, i) => `<th class="${i >= 1 ? 'num' : ''}">${h}</th>`).join('') + '</tr>';
+  document.getElementById('tblBody').innerHTML = c.tblRows.map((row, ri) =>
+    `<tr class="${ri === c.tblRows.length - 1 ? 'highlight' : ''}">` +
+    row.map((cell, ci) => `<td class="${ci >= 1 ? 'num' : ''}">${cell}</td>`).join('') +
+    '</tr>'
+  ).join('');
+  document.getElementById('tblCap').textContent = c.tblCap;
+  document.getElementById('limitNote').textContent = c.limitNote;
+
+  document.getElementById('s3Head').textContent = c.s3Head;
+  document.getElementById('v7Intro').textContent = c.v7Intro;
+  document.getElementById('v7List').innerHTML = c.v7Items.map(it => `<li>${it}</li>`).join('');
+  document.getElementById('v7Status').textContent = c.v7Status;
+  document.getElementById('s4Head').textContent = c.s4Head;
+  document.getElementById('btnCopyBib').textContent = c.copyBtn;
 }
+
 document.getElementById('btnLang').addEventListener('click', () => {
   lang = lang === 'zh' ? 'en' : 'zh';
   localStorage.setItem('pulser-lang', lang);
   render();
 });
+
+document.getElementById('btnCopyBib').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(document.getElementById('bibBlock').textContent);
+    const btn = document.getElementById('btnCopyBib');
+    btn.textContent = COPY[lang].copiedBtn;
+    setTimeout(() => { btn.textContent = COPY[lang].copyBtn; }, 1600);
+  } catch (_) {}
+});
+
 render();
 </script>
 </body>
