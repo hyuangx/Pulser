@@ -42,33 +42,34 @@
 | **Browser Inference** | KV grows with turn length | Python/PyTorch only | **Zero-Dependency Core WebGPU 1.0 WGSL (~329 MiB weights + 188.74 MB O(1) state, `126 tok/s` on Apple Silicon)** |
 
 ### Core Mathematical Summary (Full operator derivations in [ARCHITECTURE.md](ARCHITECTURE.md))
-1. **Hard `0/1` ALIF Two-Microstep Cortical Columns** (`40 cols × 32 neurons`, local recurrent $`W^{\text{loc}}_g \in \mathbb{R}^{32\times 32}`$):
 
-   ```math
-   \begin{aligned}
-   v_t^{(0)} &= \lambda_v v_{t-1} + \sqrt{1-\lambda_v}\,u_t + s_{t-1} W^{\text{loc}}, \qquad
-   s_t^{(m)} = \mathbf{1}\!\left[v_t^{(m)} \ge \theta_0 + \beta_a a_t^{(m-1)}\right] \in \{0, 1\} \\
-   o^{\text{alif}}_t &= \tanh(v_t) + \tfrac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right)
-   \end{aligned}
-   ```
+**1. Hard `0/1` ALIF Two-Microstep Cortical Columns** (`40 cols × 32 neurons`, local recurrent $`W^{\text{loc}}_g \in \mathbb{R}^{32\times 32}`$):
 
-2. **Key-Addressed Decoupled Frozen `MoM v2`** (`9 Banks × 32 Slots = 188.74 MB` constant $`O(1)`$ state, contractive negative-eigenvalue Householder Delta-Rule):
+```math
+\begin{aligned}
+v_t^{(0)} &= \lambda_v v_{t-1} + \sqrt{1-\lambda_v}\,u_t + s_{t-1} W^{\text{loc}}, \qquad
+s_t^{(m)} = \mathbf{1}\!\left[v_t^{(m)} \ge \theta_0 + \beta_a a_t^{(m-1)}\right] \in \{0, 1\} \\
+o^{\text{alif}}_t &= \tanh(v_t) + \tfrac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right)
+\end{aligned}
+```
 
-   ```math
-   \begin{aligned}
-   M^{\text{rt}}_{t,e} &= \begin{cases}
-   d_t M^{\text{rt}}_{t-1, s_w} + (\eta_t g_w)\, k_t\!\left(v_t - (M^{\text{rt}}_{t-1, s_w})^\top k_t\right)^\top, & e = s_w \\
-   M^{\text{rt}}_{t-1, e} \;\;(\textbf{30 inactive slots frozen at } d=1.0), & e \ne s_w
-   \end{cases} \\
-   r_t &= (M^{\text{sh}}_t)^\top q_t + g_r (M^{\text{rt}}_{t, s_r})^\top q_t
-   \end{aligned}
-   ```
+**2. Key-Addressed Decoupled Frozen `MoM v2`** (`9 Banks × 32 Slots = 188.74 MB` constant $`O(1)`$ state, contractive negative-eigenvalue Householder Delta-Rule):
 
-3. **Anti-Ghost Lexical Copy Gate & Single-Pass Fused WebGPU LM-Head** ($`\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}`$):
+```math
+\begin{aligned}
+M^{\text{rt}}_{t,e} &= \begin{cases}
+d_t M^{\text{rt}}_{t-1, s_w} + (\eta_t g_w)\, k_t\!\left(v_t - (M^{\text{rt}}_{t-1, s_w})^\top k_t\right)^\top, & e = s_w \\
+M^{\text{rt}}_{t-1, e} \;\;(\textbf{30 inactive slots frozen at } d=1.0), & e \ne s_w
+\end{cases} \\
+r_t &= (M^{\text{sh}}_t)^\top q_t + g_r (M^{\text{rt}}_{t, s_r})^\top q_t
+\end{aligned}
+```
 
-   ```math
-   z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right)\langle E_i,\, \mathrm{norm}(r^{\text{lex}}_t)\rangle
-   ```
+**3. Anti-Ghost Lexical Copy Gate & Single-Pass Fused WebGPU LM-Head** ($`\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}`$):
+
+```math
+z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right)\langle E_i,\, \mathrm{norm}(r^{\text{lex}}_t)\rangle
+```
 
 ---
 

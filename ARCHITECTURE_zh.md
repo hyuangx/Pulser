@@ -214,23 +214,23 @@ z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{
 
 正在 RTX PRO 5000 上全速长训的 **Pulser V7** 在完整继承 ALIF + `MoM v2` 的基础上，新增两大核心方程：
 
-1. **脉冲驱动微柱稀疏 FFN（`40 × 384 top-6 + d_shared=1024`，1 对 1 耦合 ALIF 40 列脉冲密度 $`c_t \in [0,1]^{40}`$）**：
+#### 1. 脉冲驱动微柱稀疏 FFN（`40 × 384 top-6 + d_shared=1024`，1 对 1 耦合 ALIF 40 列脉冲密度 $`c_t \in [0,1]^{40}`$）
 
-   ```math
-   \begin{aligned}
-   \ell^{\text{ffn}}_t &= W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad
-   \mathcal{I}_t = \mathrm{TopK}_6\!\left(\sigma(\ell^{\text{ffn}}_t)\right) \\
-   y_t &= \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)
-   \end{aligned}
-   ```
+```math
+\begin{aligned}
+\ell^{\text{ffn}}_t &= W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad
+\mathcal{I}_t = \mathrm{TopK}_6\!\left(\sigma(\ell^{\text{ffn}}_t)\right) \\
+y_t &= \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)
+\end{aligned}
+```
 
-2. **自适应 `1..24` 轮皮层-海马循环思考核（`L6..L11` + 零初始化跳次嵌入 $`p_r = E_{\mathrm{loop}}[r]`$ + 收缩阻尼残差 + 只读多跳 MoM）**：
+#### 2. 自适应 `1..24` 轮皮层-海马循环思考核（`L6..L11` + 零初始化跳次嵌入 $`p_r = E_{\mathrm{loop}}[r]`$ + 收缩阻尼残差 + 只读多跳 MoM）
 
-   ```math
-   \begin{aligned}
-   h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
-   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \mathrm{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
-   \end{aligned}
-   ```
+```math
+\begin{aligned}
+h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
+h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \mathrm{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
+\end{aligned}
+```
 
-   其中 Pass 0 写一次 MoM 记忆 $`\mathcal{M}_0`$，所有思考跳次 $`r \ge 1`$ 严格执行零污染只读多跳查询（`decay=1.0, eta=0.0`），保障任意循环步数下 **FP32 训推逐位等价（`< 1.4 × 10⁻⁶`）**，并由收敛度自监督早停头 `halt_head` 实现推理期逐 token 动态深度！
+其中 Pass 0 写一次 MoM 记忆 $`\mathcal{M}_0`$，所有思考跳次 $`r \ge 1`$ 严格执行零污染只读多跳查询（`decay=1.0, eta=0.0`），保障任意循环步数下 **FP32 训推逐位等价（`< 1.4 × 10⁻⁶`）**，并由收敛度自监督早停头 `halt_head` 实现推理期逐 token 动态深度！

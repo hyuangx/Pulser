@@ -206,23 +206,23 @@ Our `lm_head_q8_fused` WGSL shader computes both semantic and lexical copy logit
 
 Currently training on RTX PRO 5000 Blackwell, **Pulser V7** upgrades V6.1mom with two major equations:
 
-1. **Spike-Driven Micro-Column Sparse FFN (`40 × 384 top-6 + d_shared=1024`, 1-to-1 coupled to ALIF column firing density $`c_t \in [0, 1]^{40}`$)**:
+#### 1. Spike-Driven Micro-Column Sparse FFN (`40 × 384 top-6 + d_shared=1024`, 1-to-1 coupled to ALIF column firing density $`c_t \in [0, 1]^{40}`$)
 
-   ```math
-   \begin{aligned}
-   \ell^{\text{ffn}}_t &= W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad
-   \mathcal{I}_t = \mathrm{TopK}_6\!\left(\sigma(\ell^{\text{ffn}}_t)\right) \\
-   y_t &= \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)
-   \end{aligned}
-   ```
+```math
+\begin{aligned}
+\ell^{\text{ffn}}_t &= W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad
+\mathcal{I}_t = \mathrm{TopK}_6\!\left(\sigma(\ell^{\text{ffn}}_t)\right) \\
+y_t &= \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)
+\end{aligned}
+```
 
-2. **Adaptive `1..24`-Loop Thinking Core (`L6..L11` + zero-init hop embedding $`p_r = E_{\mathrm{loop}}[r]`$ + contractive damped residual + strictly read-only multi-hop MoM)**:
+#### 2. Adaptive `1..24`-Loop Thinking Core (`L6..L11` + zero-init hop embedding $`p_r = E_{\mathrm{loop}}[r]`$ + contractive damped residual + strictly read-only multi-hop MoM)
 
-   ```math
-   \begin{aligned}
-   h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
-   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \mathrm{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
-   \end{aligned}
-   ```
+```math
+\begin{aligned}
+h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
+h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \mathrm{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
+\end{aligned}
+```
 
-   Pass 0 writes MoM banks once ($`\mathcal{M}_0`$); all thinking hops $`r \ge 1`$ perform strictly read-only multi-hop recall (`decay = 1.0, eta = 0.0`), preserving **exact FP32 `train === stream < 1.4 × 10⁻⁶`** across arbitrary loop depths while a self-supervised convergence `halt_head` enables adaptive per-token early exit!
+Pass 0 writes MoM banks once ($`\mathcal{M}_0`$); all thinking hops $`r \ge 1`$ perform strictly read-only multi-hop recall (`decay = 1.0, eta = 0.0`), preserving **exact FP32 `train === stream < 1.4 × 10⁻⁶`** across arbitrary loop depths while a self-supervised convergence `halt_head` enables adaptive per-token early exit!
