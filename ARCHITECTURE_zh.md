@@ -33,7 +33,7 @@
 
 记输入 token $x_t \in \{0, \dots, 65535\}$，初始词向量 $e_t = E[x_t] \in \mathbb{R}^{1280}$，初始隐状态 $h_t^{(0)} = e_t$。向量 $L_2$ 归一化定义为：
 
-$$\operatorname{norm}(u) = \frac{u}{\sqrt{\|u\|_2^2 + \varepsilon}}, \quad \varepsilon = 10^{-6}$$
+$$\mathrm{norm}(u) = \frac{u}{\sqrt{\|u\|_2^2 + \varepsilon}}, \quad \varepsilon = 10^{-6}$$
 
 ### 3.1 全局显著性话题锚点（`M_topic`）
 每步计算词级显著性权重 $\alpha_t \in (0, 1)$，维护严格因果的历史话题重心 $m^{\text{topic}}_{t-1}$（避免泄漏当前 token）：
@@ -51,21 +51,21 @@ $$
 ### 3.2 深度可分离因果短卷积（`CausalShortConv1d`, $k=4$）
 在每一层 ALIF 之前以及每个 MoM 记忆体的 $(k, q, v)$ 投影之后，均采用 4-tap 因果深度卷积 + SiLU（流式推理仅需保存最近 3 步环形缓存 $[x_{t-3}, x_{t-2}, x_{t-1}]$）：
 
-$$y_{t,c} = \operatorname{SiLU}\!\left(\sum_{j=0}^{3} w_{c,j}\, x_{t-3+j, c} + b_c\right), \qquad \operatorname{SiLU}(z) = \frac{z}{1 + e^{-z}}$$
+$$y_{t,c} = \mathrm{SiLU}\!\left(\sum_{j=0}^{3} w_{c,j}\, x_{t-3+j, c} + b_c\right), \qquad \mathrm{SiLU}(z) = \frac{z}{1 + e^{-z}}$$
 
 ### 3.3 硬 `0/1` ALIF 脉冲皮层柱（每 token 双生物微步）
-第 $l$ 层将 `d_model = 1280` 划分为 $G = 40$ 个皮层柱 × $C = 32$ 个独立神经元。先经短卷积得到 $h^{\text{conv}}_t = \operatorname{ShortConv}_l(h_t)$，再计算标准化突触输入：
+第 $l$ 层将 `d_model = 1280` 划分为 $G = 40$ 个皮层柱 × $C = 32$ 个独立神经元。先经短卷积得到 $h^{\text{conv}}_t = \mathrm{ShortConv}_l(h_t)$，再计算标准化突触输入：
 
 $$
 \begin{aligned}
-\tilde{u}_t &= W_{\text{in}}\operatorname{LN}_{\text{in}}(h^{\text{conv}}_t) + b_{\text{in}} + \mathbf{1}_{l \in \{3,7,11,15\}}\, e^{\text{topic}}_{t,l} \\
-u_t &= \operatorname{LN}_{\text{no-affine}}(\tilde{u}_t) \in \mathbb{R}^{40 \times 32}
+\tilde{u}_t &= W_{\text{in}}\mathrm{LN}_{\text{in}}(h^{\text{conv}}_t) + b_{\text{in}} + \mathbf{1}_{l \in \{3,7,11,15\}}\, e^{\text{topic}}_{t,l} \\
+u_t &= \mathrm{LN}_{\text{no-affine}}(\tilde{u}_t) \in \mathbb{R}^{40 \times 32}
 \end{aligned}
 $$
 
 神经元生物参数由可训练对数参数经有界/正定映射得到（且时间常数跨层 `L0 → L17` 单调递增）：
 
-$$\lambda_v = \sigma(d_v), \quad \kappa_v = \sqrt{1 - \lambda_v}, \quad \lambda_a = \sigma(d_a), \quad \beta_a = \operatorname{softplus}(b_a), \quad \theta_0 = \operatorname{softplus}(\tau_0)$$
+$$\lambda_v = \sigma(d_v), \quad \kappa_v = \sqrt{1 - \lambda_v}, \quad \lambda_a = \sigma(d_a), \quad \beta_a = \mathrm{softplus}(b_a), \quad \theta_0 = \mathrm{softplus}(\tau_0)$$
 
 在每个皮层柱 $g \in \{0,\dots,39\}$ 内部，携带局部 $32\times 32$ 侧向突触权重 $W^{\text{loc}}_g \in \mathbb{R}^{32 \times 32}$，每 token 推进**两个生物微步**（Microstep 0 注入外部驱动 $u_t$，Microstep 1 执行柱内侧向脉冲传播）：
 
@@ -80,7 +80,7 @@ $$
 
 两微步平均脉冲发放率与输出残差为：
 
-$$r^{\text{spike}}_t = \frac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right), \qquad o^{\text{alif}}_t = \tanh(v_t) + r^{\text{spike}}_t, \qquad h_t \leftarrow h_t + W_{\text{out}}\operatorname{LN}_{\text{out}}(o^{\text{alif}}_t)$$
+$$r^{\text{spike}}_t = \frac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right), \qquad o^{\text{alif}}_t = \tanh(v_t) + r^{\text{spike}}_t, \qquad h_t \leftarrow h_t + W_{\text{out}}\mathrm{LN}_{\text{out}}(o^{\text{alif}}_t)$$
 
 - **反向替代梯度（Fast-Sigmoid Surrogate BPTT）**：前向严格使用硬 `0/1` 阶跃函数，反向在融合 Triton 扫描核内采用 $\frac{\partial s}{\partial v} = \frac{1}{(1 + \gamma |v - \theta|)^2}$（$\gamma = 10$）。
 - **稳态发放率正则**：$\mathcal{L}_{\text{hom}} = \frac{0.10}{L}\sum_{l=0}^{L-1} (\bar{r}^{\text{spike}}_l - r^*)^2$，使 18 层稳定在 `~10.9%–14%`（`~86%–89%` 严格为 `0`）。
@@ -95,15 +95,15 @@ $$r^{\text{spike}}_t = \frac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right), \qquad o
 $$9\text{ Banks} \times (1 + 31)\text{ Slots} \times 20\text{ Heads} \times 128 \times 64 \times 4\text{ bytes (FP32)} = 188,743,680\text{ bytes} = \mathbf{188.74\text{ MB}}$$
 
 #### 键值构造与收缩负特征值 Householder 门控
-记 $\bar{h}_t = \operatorname{LN}_h(h_t)$，写键来自**上一步**归一化隐状态 $\bar{h}_{t-1}$（杜绝自抄袭捷径，强制联想绑定）：
+记 $\bar{h}_t = \mathrm{LN}_h(h_t)$，写键来自**上一步**归一化隐状态 $\bar{h}_{t-1}$（杜绝自抄袭捷径，强制联想绑定）：
 
 $$
 \begin{aligned}
-k_t &= \operatorname{norm}\!\left(\operatorname{ShortConv}_k(W_k \bar{h}_{t-1})\right) \in \mathbb{R}^{20 \times 128}, \qquad
-q_t = \operatorname{norm}\!\left(\operatorname{ShortConv}_q(W_q \bar{h}_t)\right) \in \mathbb{R}^{20 \times 128} \\
+k_t &= \mathrm{norm}\!\left(\mathrm{ShortConv}_k(W_k \bar{h}_{t-1})\right) \in \mathbb{R}^{20 \times 128}, \qquad
+q_t = \mathrm{norm}\!\left(\mathrm{ShortConv}_q(W_q \bar{h}_t)\right) \in \mathbb{R}^{20 \times 128} \\
 v_t &= \begin{cases}
-\operatorname{ShortConv}_v(W_v \bar{h}_t), & b < 8 \text{（语义记忆体）} \\
-\operatorname{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{（末层词表直拷记忆体 } \texttt{lexical\_mode}\text{）}
+\mathrm{ShortConv}_v(W_v \bar{h}_t), & b < 8 \text{（语义记忆体）} \\
+\mathrm{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{（末层词表直拷记忆体 } \texttt{lexical\_mode}\text{）}
 \end{cases}
 \end{aligned}
 $$
@@ -147,9 +147,9 @@ $$
 
 随后在写入后执行零衰减读取并融合回主干：
 
-$$r^{\text{rt}}_t = g_r \cdot (M^{\text{rt}}_{t, s_r})^\top q_t, \qquad r^{\text{total}}_t = r^{\text{sh}}_t + r^{\text{rt}}_t, \qquad h_t \leftarrow h_t + W_{\text{out,m}}\operatorname{LN}_{\text{out,m}}(r^{\text{total}}_t)$$
+$$r^{\text{rt}}_t = g_r \cdot (M^{\text{rt}}_{t, s_r})^\top q_t, \qquad r^{\text{total}}_t = r^{\text{sh}}_t + r^{\text{rt}}_t, \qquad h_t \leftarrow h_t + W_{\text{out,m}}\mathrm{LN}_{\text{out,m}}(r^{\text{total}}_t)$$
 
-训练期加入 Switch 负载均衡辅损与轻量 z-loss（$\mathcal{L}_{\text{lb}} = E \sum_e f_e P_e + 10^{-3}\mathbb{E}[\operatorname{logsumexp}(\ell)^2]$），实测 31 个情景槽全部满活（`31.0/31`，熵比 `0.984`）。
+训练期加入 Switch 负载均衡辅损与轻量 z-loss（$\mathcal{L}_{\text{lb}} = E \sum_e f_e P_e + 10^{-3}\mathbb{E}[\mathrm{logsumexp}(\ell)^2]$），实测 31 个情景槽全部满活（`31.0/31`，熵比 `0.984`）。
 
 #### 3) WY 分块并行 Tensor Core Delta-Rule（训练加速核心）
 训练期按 `(batch, slot)` 经 GPU 基数排序将命中同一槽位的 token 压缩为变长流，每 $C = 32$ 步切块，利用严格下三角矩阵 $L_{ij} = \mathbf{1}_{i > j}\, \beta_i e^{g_i - g_j} \langle k_i, k_j\rangle$（其中 $g_i = \sum_{u \le i}\ln d_u$）与 Neumann 单位下三角逆 $A = (I + L)^{-1}$ 构建 WY 因子：
@@ -163,21 +163,21 @@ $$W_{\text{blk}} = A\,(\beta \gamma \odot K_{\text{blk}}), \qquad U_{\text{blk}}
 ### 3.5 SwiGLU 慢权重知识库、防幻影直拷门 `z_copy` 与单遍融合 LM-Head
 每层末尾经全宽 SwiGLU：
 
-$$[a_t, b_t] = W_{12}\operatorname{LN}_{\text{ffn}}(h_t), \qquad h_t \leftarrow h_t + W_3\!\left(\operatorname{SiLU}(a_t) \odot b_t\right)$$
+$$[a_t, b_t] = W_{12}\mathrm{LN}_{\text{ffn}}(h_t), \qquad h_t \leftarrow h_t + W_3\!\left(\mathrm{SiLU}(a_t) \odot b_t\right)$$
 
-18 层结束后，取末层词表记忆体（Bank 8）读出 $r^{\text{lex}}_t$ 与终层隐状态 $h^{\text{fin}}_t = \operatorname{LN}_{\text{final}}(h_t^{(18)})$，由防幻影词级直拷门动态混合主语义 logits 与词表精准直拷 logits：
+18 层结束后，取末层词表记忆体（Bank 8）读出 $r^{\text{lex}}_t$ 与终层隐状态 $h^{\text{fin}}_t = \mathrm{LN}_{\text{final}}(h_t^{(18)})$，由防幻影词级直拷门动态混合主语义 logits 与词表精准直拷 logits：
 
 $$
 \begin{aligned}
 \rho_t &= \sqrt{\frac{1}{1280}\sum_{i=1}^{1280} (r^{\text{lex}}_{t,i})^2 + 10^{-6}}, \qquad
-g^{\text{copy}}_t = \operatorname{softplus}(c_{\text{scale}})\,\sigma\!\left(\operatorname{MLP}_{\text{copy}}\!\left([h^{\text{fin}}_t;\,\rho_t]\right)\right) \\
-z_t &= E\, h^{\text{fin}}_t + b_{\text{out}} + g^{\text{copy}}_t \cdot \widehat{E}\,\operatorname{norm}(r^{\text{lex}}_t) \in \mathbb{R}^{65536}
+g^{\text{copy}}_t = \mathrm{softplus}(c_{\text{scale}})\,\sigma\!\left(\mathrm{MLP}_{\text{copy}}\!\left([h^{\text{fin}}_t;\,\rho_t]\right)\right) \\
+z_t &= E\, h^{\text{fin}}_t + b_{\text{out}} + g^{\text{copy}}_t \cdot \widehat{E}\,\mathrm{norm}(r^{\text{lex}}_t) \in \mathbb{R}^{65536}
 \end{aligned}
 $$
 
 **WebGPU 单遍融合恒等式（节省 89 MB 显存与带宽！）**：令 $\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}$（仅占 `256 KB` FP32），则：
 
-$$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right) \langle E_i,\, \operatorname{norm}(r^{\text{lex}}_t)\rangle$$
+$$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right) \langle E_i,\, \mathrm{norm}(r^{\text{lex}}_t)\rangle$$
 
 在 WebGPU `lm_head_q8_fused` 着色器中只需扫描**一遍** `Q8_0` 共享词表权重即可同时算完主语义与词级直拷！
 
@@ -194,12 +194,12 @@ $$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g
 正在 RTX PRO 5000 上全速长训的 **Pulser V7** 在完整继承 ALIF + `MoM v2` 的基础上，新增两大核心方程：
 
 1. **脉冲驱动微柱稀疏 FFN（`40 × 384 top-6 + d_shared=1024`，1 对 1 耦合 ALIF 40 列脉冲密度 $c_t \in [0,1]^{40}$）**：
-   $$\ell^{\text{ffn}}_t = W_{\text{rt,ffn}}\operatorname{LN}(h_t) + c_t \odot \operatorname{softplus}(g_{\text{spike}}), \qquad \mathcal{I}_t = \operatorname{TopK}_6(\sigma(\ell^{\text{ffn}}_t)), \qquad y_t = \operatorname{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\operatorname{SwiGLU}_k(h_t)$$
+   $$\ell^{\text{ffn}}_t = W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad \mathcal{I}_t = \mathrm{TopK}_6(\sigma(\ell^{\text{ffn}}_t)), \qquad y_t = \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)$$
 2. **自适应 `1..24` 轮皮层-海马循环思考核（`L6..L11` + 零初始化跳次嵌入 $p_r = \texttt{loop\_emb}[r]$ + 收缩阻尼残差 + 只读多跳 MoM）**：
    $$
    \begin{aligned}
    h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
-   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \operatorname{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
+   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \mathrm{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
    \end{aligned}
    $$
    其中 Pass 0 写一次 MoM 记忆 $\mathcal{M}_0$，所有思考跳次 $r \ge 1$ 严格执行零污染只读多跳查询（`decay=1.0, eta=0.0`），保障任意循环步数下 **FP32 训推逐位等价（`< 1.4 × 10⁻⁶`）**，并由收敛度自监督早停头 `halt_head` 实现推理期逐 token 动态深度！

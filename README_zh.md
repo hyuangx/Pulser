@@ -56,7 +56,7 @@ Token IDs (65,536 双语/代码 BPE, uint16 对齐)
 2. **键寻址解耦冻结混合快权重 `MoM v2`**（9 Banks × 32 槽 = 恒定 `188.74 MB`，写键来自 $\bar{h}_{t-1}$、查询来自 $\bar{h}_t$，特征值收缩至 $(-0.95 d_t, +d_t)$）：
    $$M^{\text{rt}}_{t,e} = \begin{cases} d_t M^{\text{rt}}_{t-1, s_w} + (\eta_t g_w)\, k_t\!\left(v_t - (M^{\text{rt}}_{t-1, s_w})^\top k_t\right)^\top, & e = s_w \\ M^{\text{rt}}_{t-1, e} \;\;(\textbf{其余 30 槽零衰减冻结}), & e \ne s_w \end{cases}, \qquad r_t = (M^{\text{sh}}_t)^\top q_t + g_r (M^{\text{rt}}_{t, s_r})^\top q_t$$
 3. **防幻影词级直拷与 WebGPU 单遍融合 LM-Head**（$\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}$）：
-   $$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right)\langle E_i,\, \operatorname{norm}(r^{\text{lex}}_t)\rangle$$
+   $$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right)\langle E_i,\, \mathrm{norm}(r^{\text{lex}}_t)\rangle$$
 
 ---
 

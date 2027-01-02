@@ -33,7 +33,7 @@ Standard Transformers store working context in a KV Cache that grows linearly wi
 
 Given input token $x_t \in \{0,\dots,65535\}$, let $e_t = E[x_t] \in \mathbb{R}^{1280}$ and $h_t^{(0)} = e_t$. Define $L_2$ normalization as:
 
-$$\operatorname{norm}(u) = \frac{u}{\sqrt{\|u\|_2^2 + \varepsilon}}, \quad \varepsilon = 10^{-6}$$
+$$\mathrm{norm}(u) = \frac{u}{\sqrt{\|u\|_2^2 + \varepsilon}}, \quad \varepsilon = 10^{-6}$$
 
 ### 3.1 Global Salience Topic Anchor (`M_topic`)
 A causal salience-weighted running centroid $m^{\text{topic}}_{t-1}$ provides long-horizon topic conditioning without leaking token $t$:
@@ -51,21 +51,21 @@ Injected into ALIF drive at layers $l \in \{3, 7, 11, 15\}$ via $e^{\text{topic}
 ### 3.2 Depthwise Causal ShortConv1d ($k = 4$)
 Applied before every ALIF layer and after every MoM $(k, q, v)$ linear projection using an $O(1)$ 3-step ring buffer $[x_{t-3}, x_{t-2}, x_{t-1}]$:
 
-$$y_{t,c} = \operatorname{SiLU}\!\left(\sum_{j=0}^{3} w_{c,j}\, x_{t-3+j, c} + b_c\right), \qquad \operatorname{SiLU}(z) = \frac{z}{1 + e^{-z}}$$
+$$y_{t,c} = \mathrm{SiLU}\!\left(\sum_{j=0}^{3} w_{c,j}\, x_{t-3+j, c} + b_c\right), \qquad \mathrm{SiLU}(z) = \frac{z}{1 + e^{-z}}$$
 
 ### 3.3 Hard `0/1` ALIF Cortical Columns (2 Biological Microsteps / Token)
-Each layer partitions `d_model = 1280` into $G = 40$ columns × $C = 32$ independent neurons. With $h^{\text{conv}}_t = \operatorname{ShortConv}_l(h_t)$:
+Each layer partitions `d_model = 1280` into $G = 40$ columns × $C = 32$ independent neurons. With $h^{\text{conv}}_t = \mathrm{ShortConv}_l(h_t)$:
 
 $$
 \begin{aligned}
-\tilde{u}_t &= W_{\text{in}}\operatorname{LN}_{\text{in}}(h^{\text{conv}}_t) + b_{\text{in}} + \mathbf{1}_{l \in \{3,7,11,15\}}\, e^{\text{topic}}_{t,l} \\
-u_t &= \operatorname{LN}_{\text{no-affine}}(\tilde{u}_t) \in \mathbb{R}^{40 \times 32}
+\tilde{u}_t &= W_{\text{in}}\mathrm{LN}_{\text{in}}(h^{\text{conv}}_t) + b_{\text{in}} + \mathbf{1}_{l \in \{3,7,11,15\}}\, e^{\text{topic}}_{t,l} \\
+u_t &= \mathrm{LN}_{\text{no-affine}}(\tilde{u}_t) \in \mathbb{R}^{40 \times 32}
 \end{aligned}
 $$
 
 Per-neuron biological time constants (increasing monotonically from `L0` to `L17`):
 
-$$\lambda_v = \sigma(d_v), \quad \kappa_v = \sqrt{1 - \lambda_v}, \quad \lambda_a = \sigma(d_a), \quad \beta_a = \operatorname{softplus}(b_a), \quad \theta_0 = \operatorname{softplus}(\tau_0)$$
+$$\lambda_v = \sigma(d_v), \quad \kappa_v = \sqrt{1 - \lambda_v}, \quad \lambda_a = \sigma(d_a), \quad \beta_a = \mathrm{softplus}(b_a), \quad \theta_0 = \mathrm{softplus}(\tau_0)$$
 
 Within each cortical column $g \in \{0,\dots,39\}$ with local lateral recurrent matrix $W^{\text{loc}}_g \in \mathbb{R}^{32 \times 32}$, two biological microsteps execute per token:
 
@@ -80,7 +80,7 @@ $$
 
 Firing rate and residual output:
 
-$$r^{\text{spike}}_t = \frac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right), \qquad o^{\text{alif}}_t = \tanh(v_t) + r^{\text{spike}}_t, \qquad h_t \leftarrow h_t + W_{\text{out}}\operatorname{LN}_{\text{out}}(o^{\text{alif}}_t)$$
+$$r^{\text{spike}}_t = \frac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right), \qquad o^{\text{alif}}_t = \tanh(v_t) + r^{\text{spike}}_t, \qquad h_t \leftarrow h_t + W_{\text{out}}\mathrm{LN}_{\text{out}}(o^{\text{alif}}_t)$$
 
 - **Fast-Sigmoid Surrogate BPTT**: Forward pass uses exact hard `0/1` spikes; backward pass uses $\frac{\partial s}{\partial v} = (1 + 10|v - \theta|)^{-2}$ fused inside the reverse Triton scan.
 - **Homeostasis Regularizer**: $\mathcal{L}_{\text{hom}} = \frac{0.10}{L}\sum_l (\bar{r}^{\text{spike}}_l - r^*)^2$ anchors firing rates around `~11%–14%` (`~86%–89%` exact binary zeros).
@@ -95,15 +95,15 @@ Attached at all 9 odd layers $l \in \{1, 3, 5, 7, 9, 11, 13, 15, 17\}$, each ban
 $$9\text{ Banks} \times 32\text{ Slots} \times 20\text{ Heads} \times 128 \times 64 \times 4\text{ bytes (FP32)} = 188,743,680\text{ bytes} = \mathbf{188.74\text{ MB}}$$
 
 #### Key/Query/Value & Contractive Negative-Eigenvalue Gates
-With $\bar{h}_t = \operatorname{LN}_h(h_t)$, write keys come from the **previous** step $\bar{h}_{t-1}$ (preventing trivial self-retrieval):
+With $\bar{h}_t = \mathrm{LN}_h(h_t)$, write keys come from the **previous** step $\bar{h}_{t-1}$ (preventing trivial self-retrieval):
 
 $$
 \begin{aligned}
-k_t &= \operatorname{norm}\!\left(\operatorname{ShortConv}_k(W_k \bar{h}_{t-1})\right) \in \mathbb{R}^{20 \times 128}, \qquad
-q_t = \operatorname{norm}\!\left(\operatorname{ShortConv}_q(W_q \bar{h}_t)\right) \in \mathbb{R}^{20 \times 128} \\
+k_t &= \mathrm{norm}\!\left(\mathrm{ShortConv}_k(W_k \bar{h}_{t-1})\right) \in \mathbb{R}^{20 \times 128}, \qquad
+q_t = \mathrm{norm}\!\left(\mathrm{ShortConv}_q(W_q \bar{h}_t)\right) \in \mathbb{R}^{20 \times 128} \\
 v_t &= \begin{cases}
-\operatorname{ShortConv}_v(W_v \bar{h}_t), & b < 8 \text{ (semantic banks)} \\
-\operatorname{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{ (final lexical bank)}
+\mathrm{ShortConv}_v(W_v \bar{h}_t), & b < 8 \text{ (semantic banks)} \\
+\mathrm{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{ (final lexical bank)}
 \end{cases}
 \end{aligned}
 $$
@@ -146,7 +146,7 @@ M^{\text{rt}}_{t-1, e} \quad \textbf{(zero compute, exact } d = 1.0 \textbf{ fre
 $$
 
 Read-after-write output:
-$$r^{\text{rt}}_t = g_r \cdot (M^{\text{rt}}_{t, s_r})^\top q_t, \qquad r^{\text{total}}_t = r^{\text{sh}}_t + r^{\text{rt}}_t, \qquad h_t \leftarrow h_t + W_{\text{out,m}}\operatorname{LN}_{\text{out,m}}(r^{\text{total}}_t)$$
+$$r^{\text{rt}}_t = g_r \cdot (M^{\text{rt}}_{t, s_r})^\top q_t, \qquad r^{\text{total}}_t = r^{\text{sh}}_t + r^{\text{rt}}_t, \qquad h_t \leftarrow h_t + W_{\text{out,m}}\mathrm{LN}_{\text{out,m}}(r^{\text{total}}_t)$$
 
 #### 3) Chunkwise Parallel WY Tensor Core Kernel (Training)
 During training, tokens are GPU radix-sorted chronologically into variable-length `(batch, slot)` streams and chunked ($C = 32$). Letting $g_i = \sum_{u \le i}\ln d_u$, strictly lower-triangular $L_{ij} = \mathbf{1}_{i > j}\, \beta_i e^{g_i - g_j}\langle k_i, k_j\rangle$, and $A = (I + L)^{-1}$:
@@ -160,21 +160,21 @@ Inter-chunk state recurrence $S_{c+1} = \gamma_{\text{end}} S_c + \tilde{K}_c^\t
 ### 3.5 SwiGLU Slow Knowledge, Anti-Ghost Copy Gate `z_copy` & Fused WebGPU LM-Head
 Every layer ends with full-width SwiGLU:
 
-$$[a_t, b_t] = W_{12}\operatorname{LN}_{\text{ffn}}(h_t), \qquad h_t \leftarrow h_t + W_3\!\left(\operatorname{SiLU}(a_t) \odot b_t\right)$$
+$$[a_t, b_t] = W_{12}\mathrm{LN}_{\text{ffn}}(h_t), \qquad h_t \leftarrow h_t + W_3\!\left(\mathrm{SiLU}(a_t) \odot b_t\right)$$
 
-After Layer 17, using final lexical bank readout $r^{\text{lex}}_t$ and $h^{\text{fin}}_t = \operatorname{LN}_{\text{final}}(h_t^{(18)})$:
+After Layer 17, using final lexical bank readout $r^{\text{lex}}_t$ and $h^{\text{fin}}_t = \mathrm{LN}_{\text{final}}(h_t^{(18)})$:
 
 $$
 \begin{aligned}
 \rho_t &= \sqrt{\frac{1}{1280}\sum_{i=1}^{1280} (r^{\text{lex}}_{t,i})^2 + 10^{-6}}, \qquad
-g^{\text{copy}}_t = \operatorname{softplus}(c_{\text{scale}})\,\sigma\!\left(\operatorname{MLP}_{\text{copy}}\!\left([h^{\text{fin}}_t;\,\rho_t]\right)\right) \\
-z_t &= E\, h^{\text{fin}}_t + b_{\text{out}} + g^{\text{copy}}_t \cdot \widehat{E}\,\operatorname{norm}(r^{\text{lex}}_t) \in \mathbb{R}^{65536}
+g^{\text{copy}}_t = \mathrm{softplus}(c_{\text{scale}})\,\sigma\!\left(\mathrm{MLP}_{\text{copy}}\!\left([h^{\text{fin}}_t;\,\rho_t]\right)\right) \\
+z_t &= E\, h^{\text{fin}}_t + b_{\text{out}} + g^{\text{copy}}_t \cdot \widehat{E}\,\mathrm{norm}(r^{\text{lex}}_t) \in \mathbb{R}^{65536}
 \end{aligned}
 $$
 
 **Single-Pass WebGPU Identity (saves 89 MB VRAM & bandwidth)**: precomputing $\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}$ (`256 KB` FP32):
 
-$$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right) \langle E_i,\, \operatorname{norm}(r^{\text{lex}}_t)\rangle$$
+$$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right) \langle E_i,\, \mathrm{norm}(r^{\text{lex}}_t)\rangle$$
 
 Our `lm_head_q8_fused` WGSL shader computes both semantic and lexical copy logits in **one single pass** over the `Q8_0` embedding table!
 
@@ -185,12 +185,12 @@ Our `lm_head_q8_fused` WGSL shader computes both semantic and lexical copy logit
 Currently training on RTX PRO 5000 Blackwell, **Pulser V7** upgrades V6.1mom with two major equations:
 
 1. **Spike-Driven Micro-Column Sparse FFN (`40 × 384 top-6 + d_shared=1024`, 1-to-1 coupled to ALIF column firing density $c_t \in [0, 1]^{40}$)**:
-   $$\ell^{\text{ffn}}_t = W_{\text{rt,ffn}}\operatorname{LN}(h_t) + c_t \odot \operatorname{softplus}(g_{\text{spike}}), \qquad \mathcal{I}_t = \operatorname{TopK}_6(\sigma(\ell^{\text{ffn}}_t)), \qquad y_t = \operatorname{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\operatorname{SwiGLU}_k(h_t)$$
+   $$\ell^{\text{ffn}}_t = W_{\text{rt,ffn}}\mathrm{LN}(h_t) + c_t \odot \mathrm{softplus}(g_{\text{spike}}), \qquad \mathcal{I}_t = \mathrm{TopK}_6(\sigma(\ell^{\text{ffn}}_t)), \qquad y_t = \mathrm{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\mathrm{SwiGLU}_k(h_t)$$
 2. **Adaptive `1..24`-Loop Thinking Core (`L6..L11` + zero-init hop embedding $p_r = \texttt{loop\_emb}[r]$ + contractive damped residual + strictly read-only multi-hop MoM)**:
    $$
    \begin{aligned}
    h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
-   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \operatorname{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
+   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \mathrm{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
    \end{aligned}
    $$
    Pass 0 writes MoM banks once ($\mathcal{M}_0$); all thinking hops $r \ge 1$ perform strictly read-only multi-hop recall (`decay = 1.0, eta = 0.0`), preserving **exact FP32 `train === stream < 1.4 × 10⁻⁶`** across arbitrary loop depths while a self-supervised convergence `halt_head` enables adaptive per-token early exit!
