@@ -68,6 +68,7 @@ def stream_chat(
 
     gen_ids = []
     printed = ""
+    turn_closed = False
     t_gen0 = time.perf_counter()
     for _ in range(max_new):
         logits = lg[0]
@@ -88,6 +89,7 @@ def stream_chat(
             # Feed <|im_end|>\n into state so multi-turn memory stays cleanly aligned!
             for close_id in [im_end] + tok.encode("\n").ids:
                 state, _, _ = model.step_infer(state, torch.tensor([close_id], dtype=torch.long, device=device))
+            turn_closed = True
             break
         gen_ids.append(nxt)
         full_txt = tok.decode(gen_ids)
@@ -96,6 +98,10 @@ def stream_chat(
             sys.stdout.flush()
             printed = full_txt
         state, lg, _ = model.step_infer(state, torch.tensor([nxt], dtype=torch.long, device=device))
+
+    if not turn_closed:
+        for close_id in [im_end] + tok.encode("\n").ids:
+            state, _, _ = model.step_infer(state, torch.tensor([close_id], dtype=torch.long, device=device))
 
     dt = max(1e-6, time.perf_counter() - t_gen0)
     sys.stdout.write(f"\n  [{len(gen_ids)} tok | {len(gen_ids)/dt:.1f} tok/s | M_state=188.74 MB O(1)]\n")

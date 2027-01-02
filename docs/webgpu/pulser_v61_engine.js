@@ -754,7 +754,7 @@ export class PulserV61WebGPUEngine {
         return new Uint8Array(ab);
       }
       const url = `${baseUrl.replace(/\/$/, '')}/${shard.file}`;
-      const cacheName = 'pulser-v61-webgpu-v2';
+      const cacheName = 'pulser-v61-webgpu-v3';
       let cache = null;
       if ('caches' in window) {
         try { cache = await caches.open(cacheName); } catch (_) {}
@@ -1184,7 +1184,7 @@ export class PulserV61WebGPUEngine {
   }
 
   /** Fast prefill: submits all intermediate tokens skipping LM head, evaluates logits ONLY on final token! */
-  async prefill(tokenIds, { needFullLogits = false } = {}) {
+  async prefill(tokenIds, { needFullLogits = false, temperature = 0.0, topP = 0.9, repeatPenalty = 1.0, recentIds = [], excludePenaltyIds = [] } = {}) {
     for (let i = 0; i < tokenIds.length; i++) {
       const isLast = i === tokenIds.length - 1;
       this._submitStep(tokenIds[i], {
@@ -1197,16 +1197,16 @@ export class PulserV61WebGPUEngine {
         await this.device.queue.onSubmittedWorkDone();
       }
     }
-    return await this._readOutputs({ needFullLogits, needTelemetry: true });
+    return await this._readOutputs({ needFullLogits, needTelemetry: true, temperature, topP, repeatPenalty, recentIds, excludePenaltyIds });
   }
 
-  async stepDecode(tokenId, { temperature = 0.0, topP = 0.9, repeatPenalty = 1.0, recentIds = [] } = {}) {
+  async stepDecode(tokenId, { temperature = 0.0, topP = 0.9, repeatPenalty = 1.0, recentIds = [], excludePenaltyIds = [] } = {}) {
     const needFullLogits = temperature > 0.0 || repeatPenalty > 1.0;
     this._submitStep(tokenId, { needLogits: needFullLogits, needArgmax: !needFullLogits, needTelemetry: true });
-    return await this._readOutputs({ needFullLogits, needTelemetry: true, temperature, topP, repeatPenalty, recentIds });
+    return await this._readOutputs({ needFullLogits, needTelemetry: true, temperature, topP, repeatPenalty, recentIds, excludePenaltyIds });
   }
 
-  async _readOutputs({ needFullLogits = false, needTelemetry = false, temperature = 0.0, topP = 0.9, repeatPenalty = 1.0, recentIds = [] } = {}) {
+  async _readOutputs({ needFullLogits = false, needTelemetry = false, temperature = 0.0, topP = 0.9, repeatPenalty = 1.0, recentIds = [], excludePenaltyIds = [] } = {}) {
     let nextToken = 0;
     let logitsCopy = null;
 
@@ -1217,7 +1217,9 @@ export class PulserV61WebGPUEngine {
       logitsCopy = logits;
 
       if (repeatPenalty > 1.0 && recentIds.length > 0) {
-        for (const id of recentIds) {
+        const seen = new Set(recentIds);
+        for (const ex of excludePenaltyIds) seen.delete(ex);
+        for (const id of seen) {
           if (logits[id] > 0) logits[id] /= repeatPenalty;
           else logits[id] *= repeatPenalty;
         }

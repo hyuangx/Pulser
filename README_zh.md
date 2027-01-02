@@ -215,7 +215,7 @@ python3 pulser_v61_infer.py --ckpt pulser_v61mom_523m_sft_fp16.pt
 
 | Release 权重文件（`v0.6.1`，Apache-2.0） | 大小 | 精度与用途 | SHA256 前缀 |
 | :--- | :---: | :--- | :---: |
-| `pulser_v61mom_523m_sft_fp16.pt` | `1003.4 MiB` | 双语对话助手（Plan-B 退火 + 精炼混合与身份对齐 SFT） | `16dd89c0749608a4` |
+| `pulser_v61mom_523m_sft_fp16.pt` | `1003.4 MiB` | 双语连续多轮对话助手（Plan-B 退火 + 中文多轮与身份对齐 SFT） | `16c5fa6e7593ed36` |
 | `pulser_v61mom_523m_base_9p75b_fp16.pt` | `1003.4 MiB` | `9.751B` 封板底座（`BI=2.8816`, `Py=1.4176`, `DistRep=94.63%`） | `99d81ea7ebcc170d` |
 | `webgpu_bundle`（7 分片 + `manifest.json`） | `329.3 MiB` | WebGPU 浏览器原生推理（Hybrid Q4_0 + Q8_0 + FP32，cos=`0.9989`） | 见 `manifest.json` |
 

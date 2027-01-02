@@ -450,13 +450,20 @@ $('chatForm').addEventListener('submit', async (e) => {
     const maxNew = Math.max(16, Math.min(1024, Number($('maxTokInput').value) || 256));
 
     const tPrefill0 = performance.now();
-    let res = await engine.prefill(promptIds, { needFullLogits: temperature > 0 });
+    const excludePenaltyIds = [tokenizer.imEndId, tokenizer.eosId].filter((x) => typeof x === 'number');
+    let res = await engine.prefill(promptIds, {
+      needFullLogits: temperature > 0,
+      temperature,
+      topP: 0.9,
+      excludePenaltyIds,
+    });
     const prefillMs = performance.now() - tPrefill0;
     updateTelemetry(res.telemetry);
 
     const streamDec = tokenizer.createStreamDecoder();
     const recentIds = [];
     let genCount = 0;
+    let turnClosed = false;
     const tGen0 = performance.now();
 
     while (genCount < maxNew && !stopFlag) {
@@ -465,11 +472,12 @@ $('chatForm').addEventListener('submit', async (e) => {
         // Close assistant turn inside O(1) MoM state for clean multi-turn continuity!
         const closeIds = [tokenizer.imEndId, ...tokenizer.encode('\n')];
         await engine.prefill(closeIds, { needFullLogits: false });
+        turnClosed = true;
         break;
       }
       genCount++;
       recentIds.push(tok);
-      if (recentIds.length > 64) recentIds.shift();
+      if (recentIds.length > 96) recentIds.shift();
 
       const piece = streamDec.push(tok);
       if (piece) {
@@ -482,9 +490,16 @@ $('chatForm').addEventListener('submit', async (e) => {
       res = await engine.stepDecode(tok, {
         temperature,
         topP: 0.9,
-        repeatPenalty: temperature > 0 ? 1.05 : 1.0,
+        repeatPenalty: temperature > 0 ? 1.12 : 1.08,
         recentIds,
+        excludePenaltyIds,
       });
+    }
+
+    if (!turnClosed) {
+      // Ensure truncated or user-stopped replies still close <|im_end|>\n cleanly in O(1) MoM state!
+      const closeIds = [tokenizer.imEndId, ...tokenizer.encode('\n')];
+      await engine.prefill(closeIds, { needFullLogits: false });
     }
 
     const tail = streamDec.flush();
