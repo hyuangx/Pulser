@@ -270,7 +270,6 @@
   <header class="paper-head">
     <h1 id="pTitle"></h1>
     <p class="subtitle" id="pSub"></p>
-    <p class="authors" id="pAuthors"></p>
     <p class="meta-line" id="pMeta"></p>
     <nav class="paper-links" id="pLinks"></nav>
   </header>
@@ -332,8 +331,7 @@ const COPY = {
     btnLang: 'English',
     title: 'Pulser：零注意力的脉冲神经网络语言模型架构',
     sub: '硬 0/1 ALIF 脉冲皮层柱与恒定 O(1) 键寻址冻结混合快权重记忆（V6.1mom 开源与 V7 预告）',
-    authors: '黄亮（Huang Liang）',
-    meta: 'Release v0.6.1 · 2027-01-02 · Apache License 2.0 · 15201920@qq.com',
+    meta: 'Release v0.6.1 · 2027-01-02 · Apache License 2.0',
     links: [
       { label: '[ WebGPU 浏览器推理 ]', href: './webgpu/', primary: true },
       { label: '[ 交互式原理解析 ]', href: './explainer/' },
@@ -389,8 +387,7 @@ const COPY = {
     btnLang: '中文',
     title: 'Pulser: Zero-Attention Spiking Language Models',
     sub: 'Hard 0/1 ALIF Cortical Columns with Constant O(1) Key-Addressed Frozen Mixture-of-Memories (V6.1mom Release & V7 Preview)',
-    authors: 'Liang Huang',
-    meta: 'Release v0.6.1 · January 2, 2027 · Apache License 2.0 · 15201920@qq.com',
+    meta: 'Release v0.6.1 · January 2, 2027 · Apache License 2.0',
     links: [
       { label: '[ WebGPU Browser Demo ]', href: './webgpu/', primary: true },
       { label: '[ Interactive Explainer ]', href: './explainer/' },
@@ -452,7 +449,6 @@ function render() {
   document.getElementById('btnLang').textContent = c.btnLang;
   document.getElementById('pTitle').textContent = c.title;
   document.getElementById('pSub').textContent = c.sub;
-  document.getElementById('pAuthors').textContent = c.authors;
   document.getElementById('pMeta').textContent = c.meta;
 
   const nav = document.getElementById('pLinks');
