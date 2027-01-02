@@ -85,3 +85,24 @@
 | `Mxode/Chinese-Instruct` | `cc-by-sa-4.0` | 🟡 ShareAlike |
 | `shareAI/CodeChat` | **`openrail`** | 🟡 Use-based restrictions |
 | `BelleGroup/school_math_0.25M` | **`gpl-3.0`** | 🔴 **Exclude from Apache-2.0 v6!** (Copyleft GPL-3.0) |
+
+
+---
+
+## Pulser V6.1mom (`v0.6.1`, 523.5M Bilingual + WebGPU) Data & License Audit (2027-01-02)
+
+Every pretraining, Plan-B high-density cooldown, and SFT dataset used in **Pulser V6.1mom (`v0.6.1`)** was vetted to strictly permissive open licenses (**0% GPL / 0% CC-BY-NC / 0% gated scraping**):
+
+| Stage | Dataset / Shard | License | Role & Notes |
+| :--- | :--- | :---: | :--- |
+| Pretrain & Cooldown | `BAAI/IndustryCorpus` (ungated CN `math/program/ai/comp/tech/edu`) | **Apache-2.0** | `4.910B` tok Chinese STEM/Code/Math/Edu (`zh_hq_stem_edu_v6.bin`) |
+| Pretrain & Cooldown | Wikipedia (Chinese & English dumps) | **CC-BY-SA 4.0** | `0.618B` ZH + `5.362B` EN encyclopedic backbone |
+| Pretrain & Cooldown | `HuggingFaceTB/cosmopedia` | **Apache-2.0** | `1.886B` tok synthetic textbooks & stories |
+| Pretrain & Cooldown | `HuggingFaceTB/finemath` | **ODC-By** | `2.375B` tok mathematical derivations & reasoning |
+| Pretrain & Cooldown | AST-verified Permissive Python (`the-stack-smol` / permissive subset) | **MIT / Apache-2.0 / BSD** | `2.269B` tok syntax-verified Python (`code_python` + `extra`) |
+| Pretrain & Cooldown | `FreedomIntelligence/Huatuo26M-Lite` + Chinese Medical Encyclopedia | **Apache-2.0** | `1.221B` tok Chinese medical knowledge & QA |
+| Pretrain & Cooldown | `HuggingFaceFW/fineweb-edu` & `fineweb-2` (ZH HQ filtered) | **ODC-By** | Web diversity anchor (slashed from `47.5%` → `7.0%` in Plan-B Cooldown) |
+| Cooldown & SFT | `Liu-Xiang/Chinese-DeepSeek-R1-Distill-110k` | **Apache-2.0** | Verbose `<think>` stripped to 84,933 concise factual answers + clean math CoT |
+| Cooldown & SFT | `HuggingFaceTB/smoltalk` (Apache-2.0 sub-splits) | **Apache-2.0** | Bilingual general instruction & coding dialogues |
+| Cooldown & SFT | `openai/gsm8k` | **MIT** | Clean step-by-step arithmetic reasoning |
+| **Explicitly Rejected** | `BAAI/IndustryCorpus2` (gated 401), `BelleGroup/*` (GPL-3.0), `COIG-CQIA` (ambiguous) | **Excluded** | **0 tokens included** |

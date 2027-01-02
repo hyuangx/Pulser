@@ -1,325 +1,159 @@
-# Pulser — A Zero-Attention Spiking Alternative to the Transformer
+# Pulser V6.1mom — Zero-Attention Bilingual Spiking LLM & Native WebGPU Engine
 
-**[English](README.md) | [中文](README_zh.md) | [Architecture & Principles](ARCHITECTURE.md) | [Painless Reproduction Guide](REPRODUCE.md) | [Data & License Audit](DATA_AND_LICENSE_AUDIT.md)**
+**[English](README.md) | [中文](README_zh.md) | [Architecture & Math](ARCHITECTURE.md) | [Reproduce Guide](REPRODUCE.md) | [🚀 Live WebGPU Demo](https://hyuangx.github.io/Pulser/webgpu/) | [🧠 Interactive Explainer](https://hyuangx.github.io/Pulser/explainer/) | [Data & License Audit](DATA_AND_LICENSE_AUDIT.md)**
 
-> **335M Hard `0/1` ALIF Cortical Columns + `1.31 MB` Constant $O(1)$ Delta-Rule Fast-Weight Memory — ZERO Self-Attention, ZERO KV Cache.**  
-> *Reference Implementation: `E2-MP Spiking v5` (Interactive Demo: **Thinking Atom / 思考原子**)*
+> **523.5M-parameter hard `0/1` ALIF spiking cortical columns + constant `188.74 MB` $O(1)$ Key-Addressed Frozen Mixture-of-Memories (`MoM v2`) — Zero Self-Attention, Zero KV Cache, running natively in-browser via WebGPU at `126 tok/s`.**  
+> *Previous release `Pulser v5 (335M English-only, v0.5.0)` remains archived in this repository.*
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Mechanism](https://img.shields.io/badge/Architecture-Pulser_(0--Attention)-purple.svg)]()
-[![Params](https://img.shields.io/badge/Parameters-335.4M-informational.svg)]()
-[![State](https://img.shields.io/badge/Streaming_State-1.31_MB_O(1)-brightgreen.svg)]()
-[![Interactive Explainer](https://img.shields.io/badge/Next--Gen_V6mom-Interactive_Explainer-10b981.svg)](https://hyuangx.github.io/Pulser/explainer/)
+[![Version](https://img.shields.io/badge/Release-v0.6.1_(Pulser_V6.1mom)-0f766e.svg)]()
+[![Params](https://img.shields.io/badge/Params-523.5M_(CN/EN/Code/Med)-informational.svg)]()
+[![State](https://img.shields.io/badge/Streaming_State-188.74_MB_Constant_O(1)-brightgreen.svg)]()
+[![WebGPU Demo](https://img.shields.io/badge/WebGPU_Browser_Demo-126_tok/s_Verified-f59e0b.svg)](https://hyuangx.github.io/Pulser/webgpu/)
+[![V7 Preview](https://img.shields.io/badge/Next--Gen_Pulser_V7-1.4B--A0.5B_Training-7c3aed.svg)](#6-next-generation-preview-pulser-v7-137b-a047b)
 
 ---
 
-## Next-Generation Preview: Pulser V6mom *(In Training, will be available in 2027-1-15)*
+## 1. Architecture Overview: Pulser V6.1mom
 
-> [!NOTE]
-> **Notice on Version Difference (`V6mom` vs `v5`)**: The interactive explainer below illustrates **Pulser V6mom**, our **next-generation architecture** (distinct from the released `Pulser v5` codebase in this repo). Compared to `v5`'s single dense fast-weight pool (`1.31 MB`, English-only), `V6mom` introduces a **32-Slot Key-Addressed Sparse Mixture-of-Memories (`MoM v2`, `188.74 MB` — 240× larger constant $O(1)$ state while computing only 2 slots per token and freezing 30)**, deeper 18-layer hard `0/1` ALIF spiking (`~10.9%` firing rate), and bilingual Chinese/English + medical/code training.
->
-> **Status**: `Pulser V6mom` is **currently in active pre-training**, and early checkpoints already demonstrate clear advantages over `Pulser v5` in **data efficiency**, **long-context recall (>15× distractor extension at strictly constant $O(1)$ VRAM)**, and **multilingual generalization**.
+**Pulser V6.1mom** (`523,496,683` params, `65,536` bilingual CN/EN/Code BPE vocab, Apache-2.0) eliminates Transformer Self-Attention and linear-growth KV Caches completely:
 
-[![Interactive Pulser V6mom Explainer — Click to Try Live](docs/explainer/preview.png)](https://hyuangx.github.io/Pulser/explainer/)
+| Dimension | Standard Transformer | Pulser v5 (`v0.5.0`, 335M) | **Pulser V6.1mom (`v0.6.1`, 523.5M)** |
+| :--- | :--- | :--- | :--- |
+| **Sequence Mixing** | Dense $O(L^2)$ Self-Attention | 14L Hard `0/1` ALIF Columns | **18L Causal ShortConv + Hard `0/1` ALIF Columns** (`40×32=1,280` spiking neurons/layer, `~11%` firing, `~89%` strictly `0`) |
+| **Working Memory** | Linear-growth KV Cache ($O(L)$) | 4-Bank Dense Fast Weights (`1.31 MB`) | **9-Bank × 32-Slot Key-Addressed Frozen `MoM v2`** (constant **`188.74 MB` $O(1)$**, `240×` v5 capacity) |
+| **Anti-Interference** | Full KV Attention | Continuous single-matrix decay | **Only 2/32 slots active per token (1 shared + 1 routed Top-1); other 30 slots frozen at exact `decay=1.0`!** |
+| **Fast-Weight Kernel** | FlashAttention | Shallow/serial scan | **Zero-Copy Chunkwise WY Tensor Core Delta-Rule** (contractive negative-eigenvalue Householder overwrite) |
+| **Slow Knowledge (`P`)** | SwiGLU | 14L × 3584 (`193M`) | **18L × 4096 SwiGLU (`283M`) + `M_topic` Anchor + `z_copy` Anti-Ghost Lexical Copy Gate** |
+| **Browser Inference** | KV grows with turn length | Python/PyTorch only | **Zero-Dependency Core WebGPU 1.0 WGSL (~329 MiB weights + 188.74 MB O(1) state, `126 tok/s` on Apple Silicon)** |
 
-<p align="center">
-  <a href="https://hyuangx.github.io/Pulser/explainer/"><b>🚀 Launch Interactive Pulser V6mom Explainer (GitHub Pages)</b></a>
-</p>
+### Core Mathematical Summary (Full operator derivations in [ARCHITECTURE.md](ARCHITECTURE.md))
+1. **Hard `0/1` ALIF Two-Microstep Cortical Columns** (`40 cols × 32 neurons`, local recurrent $W^{\text{loc}}_g \in \mathbb{R}^{32\times 32}$):
+   $$v_t^{(0)} = \lambda_v v_{t-1} + \sqrt{1-\lambda_v}\,u_t + s_{t-1} W^{\text{loc}}, \quad s_t^{(m)} = \mathbf{1}\!\left[v_t^{(m)} \ge \theta_0 + \beta_a a_t^{(m-1)}\right] \in \{0, 1\}, \quad o^{\text{alif}}_t = \tanh(v_t) + \tfrac{1}{2}(s_t^{(0)} + s_t^{(1)})$$
+2. **Key-Addressed Decoupled Frozen `MoM v2`** (`9 Banks × 32 Slots = 188.74 MB` constant $O(1)$ state, contractive negative-eigenvalue Householder Delta-Rule):
+   $$M^{\text{rt}}_{t,e} = \begin{cases} d_t M^{\text{rt}}_{t-1, s_w} + (\eta_t g_w)\, k_t\!\left(v_t - (M^{\text{rt}}_{t-1, s_w})^\top k_t\right)^\top, & e = s_w \\ M^{\text{rt}}_{t-1, e} \;\;(\textbf{30 inactive slots frozen at } d=1.0), & e \ne s_w \end{cases}, \qquad r_t = (M^{\text{sh}}_t)^\top q_t + g_r (M^{\text{rt}}_{t, s_r})^\top q_t$$
+3. **Anti-Ghost Lexical Copy Gate & Single-Pass Fused WebGPU LM-Head** ($\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}$):
+   $$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right)\langle E_i,\, \operatorname{norm}(r^{\text{lex}}_t)\rangle$$
 
 ---
 
-## 1. What is Pulser? (Pulser vs Transformer)
+## 2. Native Browser WebGPU Inference (Zero Backend)
 
-Where a **Transformer** mixes sequence context with dense $O(L^2)$ Self-Attention and an $O(L)$-growing KV Cache, a **Pulser** (**E2-MP Spiking v5**, *Thinking Atom* / 思考原子) replaces Self-Attention entirely with **strictly binary (`0/1`) ALIF spiking cortical columns** paired with **multi-timescale Hebbian Delta-Rule fast-weight synapses (`M`)**:
+We built a **zero-dependency, Core WebGPU 1.0 WGSL** streaming engine ([docs/webgpu/](docs/webgpu/)) — no `shader-f16` extension required, no backend server, no WASM/CDN dependencies:
 
-| Dimension | **Transformer** | **Pulser (`E2-MP Spiking v5`)** |
-| :--- | :--- | :--- |
-| **Sequence Mixing** | Dense $O(L^2)$ Self-Attention | **Hard `0/1` ALIF Cortical Columns** (`40 × 32` neurons/layer, fused Triton scan) |
-| **Working Memory** | Growing KV Cache ($O(L)$ VRAM) | **4-Bank Delta-Rule Fast Weights `M`** (**`1.31 MB`** constant $O(1)$ state) |
-| **Activation Sparsity** | Dense continuous floats | **Strict binary `0/1` spikes** (`~14.5%` firing rate → `~85.5%` exact zeros) |
-| **Long-Term Knowledge** | FFN / SwiGLU | **14× SwiGLU (`1280 → 3584 → 1280`)** |
-| **Streaming Cost** | Slows down & grows with turns | **Constant $O(1)$ speed & `1.31 MB` state** across turns |
+- **🚀 Live App (GitHub Pages)**: [https://hyuangx.github.io/Pulser/webgpu/](https://hyuangx.github.io/Pulser/webgpu/) (supports CORS remote weight loading with browser `Cache API` persistence AND a local folder picker for 100% offline use).
+- **📦 Compact Hybrid Quantization (`329.3 MiB` across 7 shards)**:
+  - 112 backbone 2D matrices in **`Q4_0`** (group=32, f16 scale via core WGSL `unpack2x16float`);
+  - Tied 65,536 bilingual Embedding & LM-Head in **`Q8_0`** via core `unpack4x8snorm`, using a **single-pass fused LM-head + `z_copy` kernel** (`emb_inv_norm` in 256 KB avoids duplicating the 89 MB embedding table!);
+  - All 324 sensitive tensors (ALIF bio-params, `w_loc`, LayerNorm, ShortConv, MoM routers & gates) in **exact `FP32`**;
+  - Total GPU memory stays **`< 600 MB`** regardless of conversation length.
+- **🔬 Verified Hardware Fidelity & Speed (Apple Silicon Metal-3, Chrome WebGPU)**:
+  - **Quantization fidelity (Python CPU)**: FP32 vs Hybrid Q4_0/Q8_0 logit cosine = **`0.998936`**, exact Top-1/2/3 match;
+  - **Pure-JS BPE tokenizer (`tokenizer_bpe.js`)**: **100% exact token-ID parity** with Rust `tokenizers`;
+  - **WebGPU WGSL vs PyTorch**: 13/13 shaders pass with **0 validation errors**, exact Top-1 match, max Top-10 logit diff **`6.8 × 10⁻⁴`**;
+  - **Measured Speed**: **`202 ms`** cache-hit load, **`100 ms`** 16-token prefill, **`126.1 tok/s`** streaming decode, with live 18-layer ALIF firing bars and 9×32 MoM slot routing visualization!
 
-> **Originality Note**: To the best of the author's knowledge, this repository is the **first public end-to-end working implementation** of the **Pulser** mechanism — coupling multi-layer hard `0/1` ALIF spiking cortical columns (via fused whole-sequence Triton kernels) with multi-bank, multi-timescale Delta-Rule fast-weight memory (`M`) and direct lexical copy (`z_copy`) to train and serve a zero-Self-Attention language model through pretraining (`14.55B` tokens), zero-bleed single-dialogue SFT, and verifiable RLVR on a single workstation GPU. It builds upon foundational work in spiking neural networks (ALIF / surrogate gradients) and fast-weight linear memory (Delta Rule), contributing this coupled architecture, its fused kernels, and a fully reproducible empirical baseline.
+---
 
-### Architecture Diagram & Core Principles
+## 3. Complete Training Story (Full Transparency & Real Numbers)
 
-![Pulser Architecture](assets/pulser_architecture.svg)
+Trained from scratch on a **single workstation GPU (`1× NVIDIA RTX PRO 5000 Blackwell 48 GB`, power-capped at `250 W`, PyTorch 2.11+cu130)**:
 
-*For the full mathematical derivation (ALIF discrete microstep equations, surrogate-gradient BPTT, Delta-Rule in-place overwrite dynamics, `M_topic`, `z_copy`, fused Triton scan kernels, and zero-bleed SFT theory), see **[ARCHITECTURE.md](ARCHITECTURE.md)**.*
+![Pulser V6.1mom Full 9.75B Training Curve & Pulser V7 Preview](assets/pulser_v61_training_curves.svg)
 
-### Key Architectural Properties
-- **335,446,819 parameters** (`62.9M` tied `SmolLM2` 49,152 BPE embeddings + `272.5M` pure spiking backbone).
-- **14 layers × `d_model = 1280` hard `0/1` ALIF cortical columns**: `40` columns × `32` neurons per layer (`17,920` spiking neurons total), 2 biological microsteps per token, fused whole-sequence Triton forward/backward kernels (`e2mp_v4_kernels.py`, `e2mp_v5_kernels.py`), homeostasis-regularized to **`~14.5%–15.6%` firing rate** (`~85%` binary zeros at every step).
-- **14× SwiGLU (`1280 → 3584 → 1280`)** slow-weight cortical knowledge store (`P`).
-- **4-Bank Multi-Timescale Delta-Rule Fast-Weight Memory (`M`)** attached at `L3 / L6 / L9 / L12`:
-  - `H = 20` heads, `K = 64`, `V = 64` per bank (`327,680` live dynamic synapses total);
-  - Per-head decay initialization spanning `[0.82, 0.9998]` (half-life up to `~3,500` tokens);
-  - **Strictly $O(1)$ constant streaming state: `1.31 MB`** regardless of conversation length;
-  - Bank 3 (`L12`) operates in lexical embedding space with a direct anti-ghost vocabulary copy gate (`z_copy`);
-  - Causal global salience topic anchor (`M_topic`) injected into `L4 / L7 / L10 / L13`.
+### Stage 0: Clean-Room 65,536 Bilingual Vocab & 100% Permissive Corpus
+- Trained a `uint16`-aligned 65,536 BPE tokenizer (`tokenizer_65k`) covering Chinese, English, and Python with 16 dedicated special tokens.
+- Built a `~35.2B`-token pool strictly vetted to **Apache-2.0 / MIT / BSD / CC-BY-SA / ODC-By** (explicitly rejecting gated `IndustryCorpus2`, GPL-3.0 `BelleGroup`, and ambiguous-license datasets; see [DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md)).
 
-```text
-Token IDs (49,152 BPE, Apache-2.0 SmolLM2 tokenizer)
-   │
-   ▼
-Shared Embedding (49,152 × 1280) ──► Lexical anchor for Bank 3 & z_copy
-   │
-   ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ 14 Cortical Layers (L0 .. L13, d_model = 1280, ZERO Self-Attention)     │
-│  ├─ Hard 0/1 ALIF Cortical Columns (40 × 32 = 1,280 neurons / layer)    │
-│  │    · Custom fused whole-sequence Triton scan + surrogate-grad BPTT   │
-│  │    · Homeostasis target 14.5% firing rate (~85.5% exact zeros)       │
-│  ├─ Slow-Weight Knowledge Store: SwiGLU(1280 → 3584 → 1280)             │
-│  ├─ 4-Bank Delta-Rule Fast-Weight Memory M (at L3, L6, L9, L12)         │
-│  │    · M ← decay · M + eta · (v - M k) k^T   [1.31 MB constant O(1)]   │
-│  └─ Global Salience Topic Anchor M_topic (L4, L7, L10, L13) + z_copy    │
-└─────────────────────────────────────────────────────────────────────────┘
-   │
-   ▼
-Shared LM-Head (tied) + z_copy ──► Next-Token Logits (49,152)
+### Stages 1–2: WSD Constant-LR Trunk (`0 → 8.113B` tok, `123,787` steps, ~`148h`)
+- Upgraded mid-run to `V6.1mom` zero-copy decoupled MoM kernels + zero-recompute chunked LM-head (`-14 GB` VRAM) + Moonlight-Muon (`~15,600 tok/s`, `~1.35B tok/day`, `BS=8 × T=2048 × GA=4 = 65,536 tok/step`, plateau `LR = 5e-4`).
+- **Real Bottleneck Encountered**: Between `6.5B` and `8.11B` tokens, locked bilingual blind CE (`BI`) flattened near **`3.0744`** and Python (`Py`) stalled around **`1.7277`**. Root-cause diagnosis revealed that `47.5%` web text (`zh_fineweb_hq 25.5% + zh_fineweb_v2 5.5% + en_fineweb_edu 16.5%`) was saturating the 523M dense SwiGLU capacity with noisy web entropy while still sitting on a high constant LR.
+
+### Stage 3: Plan-B High-Quality Cooldown Breakthrough (`8.113B → 9.751B` tok, `25,000` steps, ~`29h`)
+After permanently backing up the high-LR trunk checkpoint, we performed a radical data surgery:
+- **Slashed web text from `47.5%` down to `7.0%`** (`zh_fineweb_v2 = 0%`);
+- Added **`4.91B` Apache-2.0 Chinese STEM/Math/Code/AI/Tech/Edu** (`BAAI/IndustryCorpus` ungated splits) + English textbooks (`Cosmopedia`) + `FineMath` + AST-verified Python + `271M` bilingual QA;
+- Cosine-decayed `LR 5e-4 → 1.5e-5` over `25,000` steps (`1.64B` high-density tokens), triggering a dramatic across-the-board drop:
+
+| Milestone | Cum. Tokens | Bilingual `BI` ↓ | `ZHw` ↓ (`Top1`) | `ZHe` ↓ | `ENe` ↓ (`Top1`) | `ENw` ↓ | Python `Py` ↓ (`BPB`) | 512-Dist Recall ↓ (`Top1` ↑) | MoM Routing (`ent`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Trunk `@1k` | `0.07B` | `5.2058` | `5.6502` | `6.4415` | `4.5599` | `4.1718` | `3.6274` | `3.9372 (38.1%)` | `31/31 (0.964)` |
+| Trunk `@5k` | `0.33B` | `3.7946` | `4.1991` | `4.4473` | `3.3526` | `3.1794` | `2.3736` | `1.6066 (69.6%)` | `31/31 (0.976)` |
+| Trunk `@20k` | `1.31B` | `3.3641` | `3.7483` | `3.8963` | `2.9653` | `2.8467` | `1.9776` | `0.7273 (86.7%)` | `31/31 (0.986)` |
+| Trunk `@123k` | `8.06B` | `3.0799` | `3.4251` | `3.5873` | `2.6802` | `2.6269` | `1.7277` | `0.4785 (91.7%)` | `31/31 (0.978)` |
+| Plan-B `@15k` | `9.10B` | `2.9989*` | `3.2642 (40.8%)` | `3.6704` | `2.5189 (47.3%)` | `2.5421` | `1.5158` | `0.3639 (94.7%)` | `31/31 (0.982)` |
+| Plan-B `@20k` | `9.42B` | `2.9170*` | `3.1782 (42.1%)` | `3.5662` | `2.4454 (48.5%)` | `2.4782` | `1.4493` | `0.3727 (94.6%)` | `31/31 (0.983)` |
+| **Sealed `@25k`** | **`9.751B`** | **`2.8816*`** | **`3.1452 (42.3%)`** | **`3.5213`** | **`2.4114 (49.3%)`** | **`2.4485`** | **`1.4176 (0.506)`** | **`0.3722 (94.63%)`** | **`31/31 (0.984)`** |
+
+- **Fair Cross-Tokenizer BPB Rulers**:
+  - **Python Code**: **`0.5057 BPB`** — beating 4T-token `SmolLM2-360M` (`0.5848 BPB`) by **`-0.079 BPB`** using `0.24%` of the tokens and zero attention!
+  - **English Edu**: **`2.4114` (`0.7109 BPB`)** — bilingual V6.1mom surpasses 14.55B English-only sealed `Pulser v5` (`2.4443`).
+
+### Stage 4: Refined Hybrid Bilingual SFT (`3,000` steps, `196M` tok, ~`4.0h`)
+- Built `203,621` clean Apache-2.0/MIT conversations (`sft_refined_hybrid_v6.jsonl`): stripped verbose `<think>` monologues into crisp answers (84,933 rows), kept `43,562` clean step-by-step math CoT rows (`21.4%`), plus `93,857` bilingual chat/code/medical rows (`SmolTalk` Apache-2.0 + `Huatuo26M-Lite`).
+- Assistant-only loss masking (`LR 3e-5` cosine, `sft_ce` converged cleanly to **`1.45–1.59`**).
+
+---
+
+## 4. Strengths & Honest Limitations
+
+### ✅ Strengths
+1. **True Zero-Attention, Constant $O(1)$ Memory**: `188.74 MB` state never grows with conversation length.
+2. **Frozen-Slot Anti-Interference Recall**: `31/31` routed slots balanced (`ent = 0.984`), `30/31` frozen at `decay = 1.0` per step → **`94.63%`** exact recall across 512 distracting tokens.
+3. **High Data Efficiency on a Single 250W GPU**: Beats 4T `SmolLM2-360M` in Python BPB and 14.55B English-only `v5` in English Edu at `9.75B` bilingual tokens.
+4. **Native Edge/WebGPU Deployment**: `329 MiB` Hybrid Q4/Q8 runs at **`126 tok/s`** in standard browsers with `< 600 MB` VRAM and `6.8e-4` numerical agreement with PyTorch.
+5. **100% Clean Permissive Licensing**: Apache-2.0 code and 0% GPL training data.
+
+### ⚠️ Honest Weaknesses & Limitations
+1. **523M Dense Capacity Ceiling**: Sharing `283M` dense SwiGLU across Chinese, English, Medical, and Python hits a clear world-knowledge ceiling compared to 3B–7B models; long-tail factual hallucinations still occur.
+2. **Suboptimal Early Web Ratio**: Spending the first `8.11B` tokens on `47.5%` web text left compute efficiency on the table (directly fixed in V7's 85% serious-corpus policy).
+3. **Fixed Single-Pass Depth & 2K Pretrain Window**: V6.1 runs exactly 1 forward pass per token (no adaptive test-time compute) and was pretrained at `T=2048`.
+4. **Lightweight SFT Only**: V6.1 has 3,000 steps of SFT (no RLVR or tool-calling alignment yet); single-turn prompts mentioning fictional code names can occasionally trigger overly cautious Chinese refusal phrasing.
+5. **Dense Compute Execution**: Although `~89%` of ALIF neurons fire `0`, both PyTorch and WebGPU currently execute dense matrix math rather than event-driven sparse kernels.
+
+---
+
+## 5. Quickstart (WebGPU & Python CLI)
+
+### Option 1: Zero-Install Browser WebGPU
+Open **[https://hyuangx.github.io/Pulser/webgpu/](https://hyuangx.github.io/Pulser/webgpu/)** (Chrome 113+ / Edge 113+ / Safari 26+), or export & preview locally:
+```bash
+python3 export_v61_webgpu.py --sft-ckpt pulser_v61mom_523m_sft_fp16.pt --out-dir ./release_v061
+cp tokenizer_65k/tokenizer.json ./release_v061/webgpu_bundle/
+ln -sfn "$(pwd)/release_v061/webgpu_bundle" docs/webgpu/weights
+python3 -m http.server 8490 --bind 127.0.0.1 --directory docs
+# Visit http://127.0.0.1:8490/webgpu/
 ```
 
----
-
-## 2. Empirical Results (Honest, Unfiltered)
-
-### 2.1 Pretraining Scaling & Blind Comparison (Same 49,152 Tokenizer, `seg=384`)
-Trained on a single 48 GB GPU (`14.55B` English + Python tokens across Stage 1 + Option C + Deep Cooldown). Verified Chinchilla/Hoffmann power-law scaling ($\beta = 0.265, \text{RMSE} = 0.00544$ on FineWeb-Edu).
-
-| Model | Architecture | Pretrain Tokens | Blind `eduCE` ↓ (Top-1 ↑) | Blind `eduRep` ↓ | Blind Multi-Hop `mhCE` ↓ (EM ↑) |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `SmolLM2-360M` Base *(reference)* | Transformer (Attention) | `4,000B` | `1.9960 (55.1%)` | `1.144` | `1.22 (25.8%)` |
-| `SmolLM2-360M-Instruct` *(reference)* | Transformer (Attention) | `4,000B + post` | `2.2162 (51.6%)` | — | — |
-| **E2-MP Spiking v5** (Stage 1, `200k`) | **Hard 0/1 ALIF + 4-Bank `M`** | `6.55B` | `2.5578 (47.7%)` | `1.590` | `0.80 (44.4%)` |
-| **E2-MP Spiking v5** (Option C + Cooldown, `244k`) | **Hard 0/1 ALIF + 4-Bank `M`** | **`14.55B`** (`0.36%`) | **`2.4443 (49.8%)`** | **`1.485`** | **`0.75 (47.0%)`** |
-
-*Despite seeing only `0.36%` of SmolLM2-360M's token count and having zero Self-Attention, E2-MP Spiking v5 outperforms SmolLM2-360M substantially on blind multi-hop fast-weight recall (`mhCE 0.75 / EM 47.0%` vs `1.22 / 25.8%`).*
-
-### 2.1.1 Verified Training & Loss Curves (67 Logged Blind Milestones, Nats)
-
-![Pulser Training Curves](assets/pulser_training_curves.svg)
-
-**Pretraining & Deep Cooldown Trajectory (`3.77B → 14.55B` tokens, `~26,200 tok/s` sustained)**
-
-| Stage | Step | Cumul. Tokens | Blind `eduCE` ↓ | `eduTop1` ↑ | Blind `eduRep` ↓ | Blind `mhCE` ↓ (`EM` ↑) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Stage 1 | `115k` | `3.77B` | `2.6974` | `45.6%` | — | `0.99 (33%)` |
-| Stage 1 | `150k` | `4.92B` | `2.6248` | `46.7%` | — | `0.91 (39%)` |
-| Stage 1 | `175k` | `5.73B` | `2.5732` | `47.3%` | — | `0.80 (44%)` |
-| Stage 1 (Best) | `195k` | `6.39B` | `2.5578` | `47.5%` | `1.590` | `0.85 (39%)` |
-| OptC P1.5 | `60k` | `8.52B` | `2.5651` | `47.4%` | `1.569` | `0.84 (37%)` |
-| OptC P1.5 | `150k` | `11.47B` | `2.5460` | `47.7%` | `1.569` | `0.86 (42%)` |
-| OptC P1.5 | `210k` | `13.44B` | `2.5139` | `48.1%` | `1.525` | `0.82 (43%)` |
-| OptC P2 Cooldown | `225k` | `13.93B` | `2.5134` | `48.5%` | `1.503` | `0.77 (47%)` |
-| OptC P2 Cooldown | `230k` | `14.09B` | `2.4890` | `48.8%` | `1.501` | `0.75 (44%)` |
-| OptC P2 Cooldown | `235k` | `14.25B` | `2.4650` | `49.3%` | `1.484` | `0.76 (45%)` |
-| OptC P2 Cooldown | `240k` | `14.42B` | `2.4502` | `49.7%` | **`1.481`** | `0.75 (44%)` |
-| **OptC Final (Sealed)** | **`244k`** | **`14.55B`** | **`2.4443`** | **`49.8%`** | `1.485` | **`0.75 (47%)`** |
-
-**Zero-Bleed Single-Dialogue `SFT v2` Trajectory (`BS=8, T=1024, GA=4`, `127.4 min`)**
-
-| Step | Elapsed | Train `ce` | Blind `eduCE` (`Top1`) | `swM` | Blind `mhCE` (`EM`) | Hard Probes |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `1,000` | `25.1m` | `~2.18` | `2.4968 (49.1%)` | `1.97` | `0.75 (45%)` | `3/6` |
-| `2,000` | `50.7m` | `~2.14` | `2.5255 (48.9%)` | `2.05` | `0.74 (45%)` | `4/6` |
-| `3,000` | `76.3m` | `~2.13` | `2.5388 (48.6%)` | `2.07` | `0.76 (47%)` | `4/6` |
-| `4,000` | `101.9m` | `~1.97` | `2.5408 (48.8%)` | `2.09` | `0.76 (46%)` | `4/6` |
-| **`5,000` (Best)** | **`127.4m`** | **`~2.01`** | **`2.5436 (48.8%)`** | **`2.06`** | **`0.75 (47%)`** | **`5/6`** |
-
-### 2.1.2 Experimental Hardware & Software Environment
-
-| Category | Exact Verified Specification |
-| :--- | :--- |
-| **GPU** | `1× NVIDIA RTX PRO 5000 Blackwell` (`48,935 MiB` / `48 GB` GDDR7, power-capped at **`260 W`**, Driver `580.196.11`) |
-| **CPU & Host RAM** | `AMD Ryzen 9 7945HX` (`32` threads) · `44 GiB` RAM |
-| **OS / Kernel** | `Linux 6.14.0-29-generic` (Ubuntu) |
-| **Python / PyTorch / CUDA** | `Python 3.12.3` · `PyTorch 2.11.0+cu130` · `CUDA 13.0` |
-| **Kernels & Core Libraries** | `Triton 3.6.0` · `Transformers 5.27.1` · `NumPy 2.5.5` · `PyArrow 26.0.1` |
-| **Training Throughput & Wall-Clock** | Pretraining: **`~26,200 tok/s`** (`BS=8, T=2048, GA=2`, `bf16`+TF32); Option C (`8.0B` tok): **`85.7 h`**; `SFT v2` (`5k` steps): **`2.1 h`**; `RLVR` (`240` steps, `9,600` rollouts): **`1.1 h`** |
-
-### 2.2 Key Post-Training Finding: Zero-Bleed Single-Dialogue SFT (`SFT v2`)
-Packing multiple unrelated dialogues into a single `2048`-token window without resetting slow-decay fast-weight memory `M` (`d = 0.9998`) caused cross-dialogue state bleed in SFT v1. Switching to **one dialogue per sample (`M_0 = 0`, pad + `-100` mask)** in `e2mp_v5_train_sft_v2.py` eliminated cross-bleed completely:
-
-| Benchmark Dimension | SFT v1 (`1.5k`, packed) | **SFT v2 (`5k`, zero-bleed)** *(Apache-2.0 clean)* | SOUP a35 (`0.65 SFT v2 + 0.35 RLVR`) *(research)* |
-| :--- | :---: | :---: | :---: |
-| Locked Blind `eduCE` (Top-1) | `2.5517 (48.3%)` | **`2.5436 (48.8%)`** | **`2.5438 (48.8%)`** |
-| Blind Multi-Hop `mhCE` (EM) | `0.76 (48.0%)` | `0.75 (47.0%)` | **`0.75 (48.0%)`** |
-| Unseen Multi-Hop `M` (Dim 4) | `2/3` | **`3/3 (100%)`** | **`3/3 (100%)`** |
-| Multi-Turn Fact Overwrite `M` (Dim 5) | `1/2` | **`2/2 (100%)`** | **`2/2 (100%)`** |
-| Out-of-Template Tool Calling (6-Axis) | `0/5` | **`5/5 (100%)`** | **`5/5 (100%)`** |
-| Sandboxed Python `pass@1` (Dim 7 / Hard 6-Axis) | `3/6` / `0/6` | **`3/6` / `3/6`** | `3/6` / `2/6` |
-| World Knowledge (Dim 2) | `8/10` | `6/10` | **`7/10`** |
-| `<think>` Arithmetic (Dim 3) | `4/5` | `3/5` | **`4/5`** |
-| Honest Abstention (Dim 8) | `2/2` | `1/2` | **`2/2 (100%)`** |
-| Clean EOS Stop Rate (Dim 9) | `90.6%` | `87.5%` | **`100.0% (32/32)`** |
-
-### 2.3 Real Showcase Outputs (Verbatim Logs from `SFT v2`, Apache-2.0 Clean)
-
-All examples below are **unmodified, real outputs** produced by the 335M zero-Attention Pulser (`MODEL_v5_sft_v2_best.pt`, greedy decoding `T = 0.0`):
-
-#### 1. World Knowledge (`direct` mode)
-> **User:** `Who is Bill Gates?`  
-> **Pulser:** Bill Gates is an American business magnate, investor, and philanthropist. He is the founder and chairman of Microsoft, which is one of the largest and most successful companies in the world.
-
-> **User:** `Explain briefly why the sky appears blue.`  
-> **Pulser:** The sky appears blue because of the scattering of light by molecules in the atmosphere. Blue light is scattered more than other colors because it travels in shorter, smaller waves.
-
-#### 2. Structured Instruction Following & Logic (`direct` mode)
-> **User:** `Return a JSON object with keys 'city' and 'country' for Tokyo.`  
-> **Pulser:**
-> ```json
-> {"city": "Tokyo", "country": "Japan"}
-> ```
-
-> **User:** `If all roses are flowers and some flowers fade quickly, does it follow that all roses fade quickly?`  
-> **Pulser:** No, it does not follow that all roses fade quickly because all roses are flowers. *(Correctly rejects the undistributed-middle syllogism trap.)*
-
-#### 3. Multi-Step `<think>` Reasoning (`think` mode)
-> **User:** `Alice buys 3 notebooks at $4 each and 2 pens at $1.50 each. What is the total cost?`  
-> **Pulser:**
-> ```text
-> <think>
-> The cost of the notebooks is 3 * $4 = $12
-> The cost of the pens is 2 * $1.50 = $3
-> Therefore, the total cost is $12 + $3 = $15
-> </think>
-> The final answer is **15**.
-> ```
-
-> **User:** `Tom is 12 years old. His sister is twice as old as Tom. How old will his sister be in 5 years?`  
-> **Pulser:**
-> ```text
-> <think>
-> Tom's sister is currently 12 x 2 = 24 years old.
-> In 5 years, Tom's sister will be 24 + 5 = 29 years old.
-> </think>
-> The final answer is **29**.
-> ```
-
-#### 4. Live Tool Calling & Sandboxed Execution (`tool` mode)
-> **User:** `Use Python to sort the list [9, 3, 7, 1, 5] in ascending order and print the result.`  
-> **Pulser → Live Tool Call:**
-> ```xml
-> <tool_call>
-> {"name": "python_exec", "arguments": {"code": "print(sorted([9, 3, 7, 1, 5]))"}}
-> </tool_call>
-> ```
-> **Sandbox Result → Final Answer:** `The sorted list is [1, 3, 5, 7, 9].`
-
-> **User:** `Calculate (125 + 375) * 14.`  
-> **Pulser → Live Tool Call:**
-> ```xml
-> <tool_call>
-> {"name": "calculator", "arguments": {"expression": "(125 + 375) * 14"}}
-> </tool_call>
-> ```
-
-#### 5. Signature 5-Turn $O(1)$ `1.31 MB` Fast-Weight `M` Retention & Overwrite (`direct` mode)
-> **Turn 1 (User):** `Please remember two facts: my project code is DELTA-9 and my mentor is Dr. Sato.`  
-> **Pulser:** `Got it—I'll remember that your project code is DELTA-9 and your mentor is Dr. Sato.`  
-> **Turn 2 (Filler):** `By the way, what is the boiling point of water in Celsius?`  
-> **Turn 3 (Overwrite):** `Update: my project code has changed from DELTA-9 to OMEGA-4.`  
-> **Pulser:** `Updated! Your project code has changed from DELTA-9 to OMEGA-4.`  
-> **Turn 4 (User):** `What is my current project code?`  
-> **Pulser:** **`Your current project code is OMEGA-4.`** *(Clean Delta-Rule overwrite, zero cross-bleed!)*  
-> **Turn 5 (User):** `And who is my mentor?`  
-> **Pulser:** **`Your mentor is Dr. Sato...`** *(Earlier non-overwritten fact preserved in constant 1.31 MB `M`!)*
-
-#### 6. Sandboxed Python Coding (`direct` mode, verified `pass@1`)
-> **User:** `Write a Python function factorial(n) that returns n!.`  
-> **Pulser:**
-> ```python
-> def factorial(n):
->     if n == 0:
->         return 1
->     else:
->         return n * factorial(n-1)
-> ```
-
-### 2.4 Known Honest Limitations
-- **English-only**: Uses the 49,152-token `SmolLM2` English BPE tokenizer (~80 CJK tokens only). Non-English prompts are unsupported.
-- **335M capacity boundaries**: Occasional factual drift on long-tail trivia and overthinking hallucinations if simple factual questions (`"Who is Bill Gates?"`) are asked in `<think>` mode instead of `direct` mode.
-- **Dense PyTorch inference**: Current PyTorch code executes dense `bf16/fp32` matmuls (~15–22 tok/s on GPU) and does not yet exploit the `~85%` exact binary spike sparsity in a custom sparse C++/CUDA kernel.
-
----
-
-## 3. Repository Structure
-
-```text
-.
-├── LICENSE                          # Official Apache License 2.0
-├── NOTICE                           # Third-party tokenizer & dataset attributions
-├── DATA_AND_LICENSE_AUDIT.md        # Full bilingual dataset & license compliance audit
-├── README.md / README_zh.md         # English & Chinese documentation
-├── requirements.txt                 # Minimal Python dependencies
-├── e2mp_v4_kernels.py               # Fused Triton ALIF & Delta-Rule forward/backward kernels
-├── e2mp_v5_kernels.py               # v5 K=64, V=64 Delta-Rule Triton scan wrapper
-├── e2mp_v4_model.py                 # ALIFColumnLayerV4 & SwiGLUV4 primitives
-├── e2mp_v5_model.py                 # Full E2MPSpikingV5 (335.4M) model + O(1) step_infer
-├── train_e2mp_clean1m.py            # Standalone tokenizer/runtime shim
-├── e2mp_v5_train.py                 # Stage 1 pretraining script
-├── e2mp_v5_train_optC.py            # Option C extended pretraining + deep cooldown
-├── e2mp_v5_build_sft_v2_corpus.py   # Zero-bleed single-dialogue SFT v2 corpus builder
-├── e2mp_v5_train_sft_v2.py          # Zero-bleed single-dialogue SFT v2 trainer
-├── e2mp_v5_train_rlvr.py            # Phase 3C Dr. GRPO RLVR trainer (NC datasets off by default)
-├── eval_v5_9dim.py                  # 9-dimension acceptance benchmark (live sandboxed Python)
-├── eval_v5_forensic.py              # 6-axis forensic diagnostic suite
-├── inference_cli.py                 # Standalone O(1) streaming terminal chat
-├── e2mp_v5_web_qa.py                # Minimalist Web QA server (SSE + live tools + PT switcher)
-└── qa_static/                       # Zero-dependency paper-and-ink frontend (HTML/CSS/JS)
-```
-
----
-
-## 4. Quickstart (Zero Training Required!)
-
-### Option 1: Direct Inference with Pretrained Apache-2.0 Checkpoints (Recommended)
-
-Download the lossless mixed-precision (`fp16` matrices + exact `fp32` ALIF spiking thresholds/gates, **`642 MiB`**, token-for-token identical to `fp32`) checkpoint from **[GitHub Releases `v0.5.0`](https://github.com/hyuangx/Pulser/releases/tag/v0.5.0)**:
-
+### Option 2: Python Streaming CLI (GPU or Pure `--cpu`)
+Download weights from **[GitHub Releases `v0.6.1`](https://github.com/hyuangx/Pulser/releases/tag/v0.6.1)**:
 ```bash
 pip install -r requirements.txt
-
-# Download Apache-2.0 SFT v2 Assistant Checkpoint (642 MiB)
-curl -L -o pulser_v5_335m_sft_v2_fp16.pt \
-  https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt
-
-# Launch Minimalist Web UI (CUDA GPU; add --cpu for CPU-only laptops!)
-python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 0.0.0.0 --port 8486
-# Open http://127.0.0.1:8486/
-
-# Or run Zero-UI Terminal Streaming CLI (GPU or --cpu)
-python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct
+python3 pulser_v61_infer.py --ckpt pulser_v61mom_523m_sft_fp16.pt
 ```
 
-| Release Asset (`v0.5.0`, Apache-2.0) | Size | Purpose | SHA256 (prefix) |
+| Release Asset (`v0.6.1`, Apache-2.0) | Size | Description | SHA256 Prefix |
 | :--- | :---: | :--- | :---: |
-| [`pulser_v5_335m_sft_v2_fp16.pt`](https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt) | `642.2 MiB` | Ready-to-chat Assistant (`direct / think / tool` + Python + `M` overwrite) | `da32f5584a1aa023` |
-| [`pulser_v5_335m_base_14p5b_fp16.pt`](https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_base_14p5b_fp16.pt) | `642.2 MiB` | Sealed `14.55B` Pretrained Base (`eduCE 2.4443`, for research/fine-tuning) | `b2f06ef98e90cb23` |
-
-### Option 2: 30-Second Zero-Download Architecture Self-Test (CUDA GPU)
-```bash
-python3 quick_demo_train.py
-```
-Compiles the Pulser Triton kernels, verifies exact parallel-vs-$O(1)$-streaming equivalence, micro-trains 30 steps with zero downloads, and streams generated bytes! See **[REPRODUCE.md](REPRODUCE.md)** for the full step-by-step guide.
+| `pulser_v61mom_523m_sft_fp16.pt` | `1003.4 MiB` | Bilingual Chat SFT (Plan-B Cooldown + 3k Hybrid SFT) | `919119df3a827388` |
+| `pulser_v61mom_523m_base_9p75b_fp16.pt` | `1003.4 MiB` | `9.751B` Sealed Base (`BI=2.8816`, `Py=1.4176`, `DistRep=94.63%`) | `99d81ea7ebcc170d` |
+| `webgpu_bundle` (7 shards + `manifest.json`) | `329.3 MiB` | Native Browser WebGPU (Hybrid Q4_0/Q8_0/FP32, cos=`0.9989`) | See `manifest.json` |
 
 ---
 
-## 5. License, Compliance & Author
+## 6. Next-Generation Preview: Pulser V7 (`1.37B-A0.47B`)
 
-- **Author**: Huang Liang (黄亮) — `15201920@qq.com`
-- **All original source code in this repository** is licensed under the **[Apache License, Version 2.0](LICENSE)**.
-- No third-party datasets or pretrained weights are redistributed in this repository.
-- Before training or redistributing model weights, please review **[DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md)** and **[NOTICE](NOTICE)** — in particular, **Base 14.55B** and **SFT v2** use permissively licensed datasets (`Apache-2.0 / MIT / ODC-By / CC-BY-4.0 / CC-BY-SA`), whereas optional non-commercial datasets (`allenai/sciq`, `CC-BY-NC-3.0`) are **disabled by default** in `e2mp_v5_train_rlvr.py`.
+**Pulser V7 (`V7-1.4B-A0.5B`)** is already actively training on RTX PRO 5000 Blackwell, directly addressing every bottleneck uncovered in V6.1:
 
-### Citation
-```bibtex
-@misc{huang2026pulser,
-  title  = {Pulser: A Zero-Attention Spiking Alternative to the Transformer (E2-MP Spiking v5)},
-  author = {Huang, Liang},
-  year   = {2026},
-  note   = {Contact: 15201920@qq.com}
-}
-```
+1. **Spike-Driven Micro-Column Sparse FFN (`40 × 384 top-6 + d_shared=1024`)**: 1-to-1 biologically coupled to the 40 hard `0/1` ALIF cortical columns via native Blackwell `torch._grouped_mm` — scaling total knowledge capacity to **`1.37B` (`4.0×` V6.1 FFN)** while *reducing* active 1-pass params to **`0.47B`**!
+2. **Adaptive `1..24`-Loop Cortical-Hippocampal Thinking Core (`L6..L11`)**: Features zero-init hop embeddings `loop_emb[r]`, contractive damped residual refinement, loop-local ALIF refractory steps, strictly read-only multi-hop MoM queries (`decay=1.0, eta=0.0`, preserving **FP32 `train === stream < 1.4e-6`**), and self-supervised convergence early exit (`halt_head`).
+3. **85% High-Density Serious Corpus Policy**: Applying our Plan-B lesson from day one (`85%` STEM/Math/Code/Textbooks/Wiki/Medical + `15%` high-score web anchor, `zh_fineweb_v2 = 0%`) alongside strong adaptive multi-loop sampling (`E[R] = 2.25`).
+4. **Early Verified Telemetry (`0.36B` tok, steady `~7,700 tok/s`)**:
+   - At `0.328B` tokens, V7 reaches **`BI = 3.6687*`** vs V6.1mom's `3.7946` (`-0.126 nats` ahead, nearly matching V6.1 at `0.459B` — **`~1.4×–1.5×` sample efficiency**);
+   - Already demonstrating consecutive strict monotonic multi-loop reasoning gains (**`R4 < R2 < R1`**) at steps 4,500 and 5,000!
+
+---
+
+## 7. Author & License
+
+- **Author**: Huang Liang (`15201920@qq.com`)
+- **License**: All original code is released under **[Apache License 2.0](LICENSE)**. See [DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md) and [NOTICE](NOTICE) for full dataset provenance.

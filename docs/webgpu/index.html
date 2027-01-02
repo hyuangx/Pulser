@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulser V6.1mom · WebGPU 浏览器零注意力脉冲推理</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="eyebrow">PULSER V6.1MOM · 523.5M · 0 SELF-ATTENTION · 0 KV CACHE · 188.74 MB O(1) MoM v2</div>
+    <div class="title-row">
+      <h1>Pulser V6.1mom <span class="badge">WebGPU</span></h1>
+      <span class="status-pill" id="statusPill" data-state="idle"><i></i><span id="statusText">待加载权重</span></span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <a class="link-btn" id="lnkExplainer" href="../explainer/">架构原理解析</a>
+    <a class="link-btn" id="lnkArch" href="https://github.com/hyuangx/Pulser/blob/main/ARCHITECTURE_zh.md" target="_blank" rel="noopener">数学与架构</a>
+    <a class="link-btn" href="https://github.com/hyuangx/Pulser" target="_blank" rel="noopener">GitHub</a>
+    <button class="link-btn" id="btnLang" title="Switch Chinese / English">EN</button>
+    <button class="icon-btn" id="btnTheme" title="切换明暗主题">◐</button>
+  </div>
+</header>
+
+<div class="loader-bar" id="loaderBar">
+  <div class="loader-row">
+    <div class="loader-inputs">
+      <label class="field-label" id="lblWeightUrl" for="weightUrl">权重目录 URL（支持 Hugging Face CORS 或本地静态服务）</label>
+      <div class="url-group">
+        <input id="weightUrl" type="text" placeholder="https://huggingface.co/.../resolve/main" />
+        <button id="btnLoadUrl" class="primary-btn">加载模型 (~329 MiB)</button>
+        <label class="secondary-btn file-btn">
+          <span id="lblLocalDir">选择本地目录</span>
+          <input id="localDirInput" type="file" webkitdirectory directory multiple hidden />
+        </label>
+        <button id="btnVerifyRef" class="secondary-btn" disabled title="使用 golden_ref.json 校验 WebGPU 与 PyTorch 数值一致性">数值自检</button>
+      </div>
+    </div>
+  </div>
+  <div class="progress-wrap" id="progressWrap" hidden>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">准备中…</div>
+  </div>
+  <div class="gpu-note" id="gpuNote">需要支持 WebGPU 的浏览器（Chrome 113+ / Edge 113+ / Safari 26+）。首次下载自动缓存于浏览器 Cache API，全程 100% 本地显卡推理、零后端上传。</div>
+</div>
+
+<main class="workspace">
+  <section class="chat-pane">
+    <div class="presets">
+      <span class="preset-label" id="lblPresets">一键实测：</span>
+      <button class="chip" id="chip0" data-prompt="阅读下面信息并记住：项目代号是天枢-749，负责人是林致远。另外北京是中国的首都，地球绕着太阳公转。请问上面提到的项目代号和负责人分别是什么？">🧠 MoM 抗干扰记忆</button>
+      <button class="chip" id="chip1" data-prompt="Write a Python function binary_search(arr, target) that returns the index or -1.">🐍 Python 二分查找</button>
+      <button class="chip" id="chip2" data-prompt="高血压患者平时在饮食和生活方式上需要注意哪些关键点？请列出3点。">🏥 中文医学问答</button>
+      <button class="chip" id="chip3" data-prompt="小明买了3个苹果每个12元，2个梨每个25元，一共多少钱？请分步计算。">🧮 中文分步数学</button>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="msg system">
+        <div class="msg-meta" id="welcomeMeta">Pulser V6.1mom · 纯前端 WebGPU 引擎</div>
+        <div class="msg-body" id="welcomeBody">
+          欢迎体验 <b>Pulser V6.1mom（523.5M）</b>——完全抛弃 Transformer Self-Attention 与 KV Cache 的双语脉冲大模型。<br>
+          点击上方 <b>加载模型</b> 或选择本地导出的 <code>webgpu_bundle</code> 目录（需含 <code>manifest.json</code>、<code>shard_*.bin</code> 与 <code>tokenizer.json</code>），即可在你的显卡上原生流式对话，并实时观察 18 层硬 <code>0/1</code> ALIF 脉冲发放率与 9-Bank × 32-Slot 稀疏记忆槽位路由！
+        </div>
+      </div>
+    </div>
+
+    <form class="composer" id="chatForm">
+      <textarea id="promptInput" rows="2" placeholder="输入中文、英文或 Python 问题…（Enter 发送，Shift+Enter 换行）" disabled></textarea>
+      <div class="composer-controls">
+        <div class="ctrl-group">
+          <label>温度 <input id="tempSlider" type="range" min="0" max="1" step="0.05" value="0"> <span id="tempVal">0.00</span></label>
+          <label>最大生成 <input id="maxTokInput" type="number" min="32" max="1024" value="256" /></label>
+          <button type="button" id="btnReset" class="secondary-btn" disabled>清空记忆 M←0</button>
+        </div>
+        <div class="ctrl-group">
+          <button type="button" id="btnStop" class="danger-btn" hidden>停止生成</button>
+          <button type="submit" id="btnSend" class="primary-btn" disabled>发送</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <aside class="telemetry-pane">
+    <div class="card">
+      <div class="card-head">
+        <h3 id="hLiveMetrics">实时推理指标</h3>
+        <span class="mono-dim" id="adapterLabel">GPU 未初始化</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="k" id="kTps">解码速度</span><span class="v" id="kpiTps">—</span></div>
+        <div class="kpi"><span class="k" id="kToks">累计 Token</span><span class="v" id="kpiToks">0</span></div>
+        <div class="kpi"><span class="k" id="kSr">平均脉冲发放</span><span class="v" id="kpiSr">—</span></div>
+        <div class="kpi"><span class="k" id="kMem">O(1) 记忆显存</span><span class="v accent">188.74 MB</span></div>
+      </div>
+      <div class="kv-compare">
+        <span><span id="lblKvEst">同深度 18L 常规 KV Cache 估算：</span><b id="kvEst">0.0 MB</b></span>
+        <span id="lblMomConst">Pulser MoM v2：<b>恒定 188.74 MB</b></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 id="hAlif">18 层硬 0/1 ALIF 脉冲皮层发放率</h3>
+        <span class="mono-dim" id="subAlif">40 柱 × 32 神经元/层</span>
+      </div>
+      <div class="alif-bars" id="alifBars"></div>
+      <div class="legend-note" id="noteAlif">每步 ~89% 神经元严格输出 0，仅 ~11% 脉冲激活。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 id="hMom">9-Bank × 32-Slot 键寻址冻结 MoM v2</h3>
+        <span class="mono-dim" id="subMom">每步仅动 2 槽 · 30 槽零衰减冻结</span>
+      </div>
+      <div class="mom-grid" id="momGrid"></div>
+      <div class="mom-legend">
+        <span><i class="dot shared"></i><span id="lgShared">常驻共享槽 0</span></span>
+        <span><i class="dot write"></i><span id="lgWrite">本步写入槽</span></span>
+        <span><i class="dot read"></i><span id="lgRead">本步读取槽</span></span>
+        <span><i class="dot frozen"></i><span id="lgFrozen">冻结保护槽</span></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 id="hSpecs">架构与量化规格</h3>
+      </div>
+      <ul class="spec-list" id="specList">
+        <li><b>参数量</b>：523.5M（18L, d=1280, SwiGLU=4096）</li>
+        <li><b>量化方案</b>：Hybrid Q4_0 骨干 + Q8_0 65K 词表 + FP32 脉冲/路由</li>
+        <li><b>浏览器显存</b>：~329 MiB 权重 + 188.74 MB 恒定状态（&lt; 600 MB）</li>
+        <li><b>训练语料</b>：9.75B 100% Apache-2.0/MIT 清洗双语 + 203K SFT</li>
+        <li><b>开源协议</b>：Apache License 2.0（零 Self-Attention）</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

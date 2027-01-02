@@ -1,114 +1,196 @@
-# Pulser Architecture & Mathematical Principles
+# Pulser V6.1mom & V7 Architecture & Mathematical Formulation
 
-**[English](ARCHITECTURE.md) | [中文架构与原理详解](ARCHITECTURE_zh.md) | [README](README.md)**
+**[English](ARCHITECTURE.md) | [中文架构与数学原理](ARCHITECTURE_zh.md) | [README](README.md) | [Reproduce Guide](REPRODUCE.md) | [🚀 Live WebGPU Demo](https://hyuangx.github.io/Pulser/webgpu/)**
 
-This document provides a complete technical and mathematical breakdown of the **Pulser** mechanism as implemented in **E2-MP Spiking v5** (`335,446,819` parameters).
-
----
-
-## 1. Design Philosophy: `P` (Slow Cortex) + `M` (Fast Hebbian Synapses)
-
-Standard **Transformer** language models store working context by caching every past token's key and value vectors (**KV Cache**, $O(L)$ memory) and attending over all of them at every step ($O(L^2)$ compute during prefill, $O(L)$ memory bandwidth per decode token).
-
-**Pulser** replaces Self-Attention entirely with a biologically inspired **dual-memory division of labor**:
-1. **Slow Weights `P` (`~272.5M` backbone + `62.9M` tied embedding)**:
-   - **Hard `0/1` ALIF Cortical Columns** handle temporal integration, local micro-circuit recurrence, and sparse binary signal routing.
-   - **SwiGLU Feed-Forward Networks** (`14×`, `1280 → 3584 → 1280`, `~193M` params) store compressed long-term world knowledge and syntax.
-2. **Fast Weights `M` (`327,680` dynamic synapses = `1.31 MB` constant $O(1)$ state)**:
-   - **4-Bank Multi-Timescale Delta-Rule Memory** updates synaptic matrices online token-by-token, enabling exact associative binding, multi-hop recall, and **in-place factual overwrite** without growing memory.
+This document gives the **exact operator-by-operator mathematical formulation** of **Pulser V6.1mom (`523,496,683` params, open-sourced with native WebGPU)** — matching `pulser_v6_model.py`, `pulser_v6_mom.py`, `e2mp_v4_model.py`, and `docs/webgpu/pulser_v61_engine.js` line-for-line — together with the next-generation **Pulser V7 (`1.37B-A0.47B`)** equations.
 
 ---
 
-## 2. Parameter Ledger (`335,446,819` Params)
+## 1. Design Philosophy: Zero Attention, Dual Memory & Constant $O(1)$ State
 
-| Component | Configuration | Parameters | Share |
+Standard Transformers store working context in a KV Cache that grows linearly with sequence length $L$ ($O(L)$ memory, $O(L^2)$ prefill compute). **Pulser** eliminates Self-Attention and KV Caches completely via a biologically motivated **three-part division of labor**:
+
+1. **Hard `0/1` ALIF Cortical Columns (Temporal Integration & Sparse Local Micro-Circuits)**: `18` layers × `40` columns × `32` neurons (`23,040` independent binary spiking neurons), advancing 2 biological microsteps per token with `~89%` exact binary zeros.
+2. **Key-Addressed Frozen Mixture-of-Memories `MoM v2` (Constant `188.74 MB` $O(1)$ Episodic & Working Memory)**: `9` banks attached at every odd layer (`L1, L3, ..., L17`), each holding `1` always-on shared slot + `31` routed episodic slots; each token touches only 2 slots while the other 30 slots remain **strictly frozen (`decay = 1.0`, zero compute, zero forgetting)**.
+3. **Slow-Weight Knowledge Store `P` (`18×` full-width SwiGLU, `283.1M` params)** + **Global Salience Topic Anchor (`M_topic`)** + **Anti-Ghost Lexical Copy Gate (`z_copy`)**.
+
+---
+
+## 2. Parameter Ledger (`523,496,683` Params)
+
+| Component | Exact Specification | Parameters | Share |
 | :--- | :--- | :---: | :---: |
-| Shared Embedding / LM-Head | `49,152 × 1,280` + `out_bias` | `62.96M` | `18.8%` |
-| 14× Hard `0/1` ALIF Cortical Columns | `40 cols × 32 neurons`, `W_loc[40, 32, 32]`, `w_in`, `w_out` | `~47.0M` | `14.0%` |
-| 14× SwiGLU Slow Knowledge Store (`P`) | `1280 → 3584 → 1280` (`w12`, `w3`, `LN`) | `~192.8M` | `57.5%` |
-| 4-Bank Delta-Rule Fast Memory Projections | `L3, L6, L9, L12`, `H=20, K=64, V=64` | `~26.2M` | `7.8%` |
-| Global Topic Anchor (`M_topic`) + `z_copy` Gate | `L4, L7, L10, L13` + copy MLP | `~6.5M` | `1.9%` |
-| **Total** | **14 layers, 0 Self-Attention** | **`335,446,819`** | **`100%`** |
+| Tied Bilingual Embedding / LM-Head | `65,536 × 1,280` + `out_bias[65,536]` (`uint16`-aligned) | `83.95M` | `16.0%` |
+| 18L Causal ShortConv + Hard `0/1` ALIF Columns | `40 cols × 32 neurons`, `W_loc[40,32,32]`, `w_in`, `out_proj`, 4 bio vectors | `60.03M` | `11.5%` |
+| 18L SwiGLU Slow Knowledge Store (`P`) | `1280 → 4096 → 1280` (`w12[8192,1280]`, `w3[1280,4096]`, `LN`) | `283.16M` | `54.1%` |
+| 9-Bank Key-Addressed Frozen `MoM v2` | `L1,L3,L5,L7,L9,L11,L13,L15,L17`, `H=20, K=128, V=64`, `1+31` slots | `89.64M` | `17.1%` |
+| Topic Anchor `M_topic` + Copy Gate `z_copy` | Injected at `L3, L7, L11, L15` + 2-layer `1281 → 128 → 1` MLP | `6.72M` | `1.3%` |
+| **Total** | **18 layers, 0 Self-Attention, Constant `188.74 MB` $O(1)$ State** | **`523,496,683`** | **`100%`** |
 
 ---
 
-## 3. Hard `0/1` ALIF Cortical Columns (`e2mp_v4_model.py`, `e2mp_v4_kernels.py`)
+## 3. Exact Module-by-Module Equations
 
-Each layer partitions `d_model = 1,280` into **`G = 40` cortical columns × `C = 32` neurons** (`17,920` spiking neurons across 14 layers). Every token advances **2 biological microsteps** ($m \in \{1, 2\}$) inside each column with local `32×32` recurrent synapses $W_{\text{loc}}[g] \in \mathbb{R}^{32 \times 32}$ held strictly in GPU registers/SRAM:
+Given input token $x_t \in \{0,\dots,65535\}$, let $e_t = E[x_t] \in \mathbb{R}^{1280}$ and $h_t^{(0)} = e_t$. Define $L_2$ normalization as:
+
+$$\operatorname{norm}(u) = \frac{u}{\sqrt{\|u\|_2^2 + \varepsilon}}, \quad \varepsilon = 10^{-6}$$
+
+### 3.1 Global Salience Topic Anchor (`M_topic`)
+A causal salience-weighted running centroid $m^{\text{topic}}_{t-1}$ provides long-horizon topic conditioning without leaking token $t$:
 
 $$
 \begin{aligned}
-u_t &= W_{\text{in}}\,\text{LN}(h_t) + e^{\text{topic}}_t \\
-v_{t}^{(m)} &= \lambda_v v_{t}^{(m-1)} + (1 - \lambda_v)\left(u_t + s_{t}^{(m-1)} W_{\text{loc}}\right) \\
-\theta_{t}^{(m)} &= \theta_0 + \beta_a\, a_{t}^{(m-1)} \\
-s_{t}^{(m)} &= \mathbf{1}\!\left[v_{t}^{(m)} \ge \theta_{t}^{(m)}\right] \in \{0, 1\} \quad \text{(strict binary spike!)} \\
-v_{t}^{(m)} &\leftarrow v_{t}^{(m)} - s_{t}^{(m)} \theta_{t}^{(m)} \quad \text{(soft membrane reset)} \\
-a_{t}^{(m)} &= \lambda_a a_{t}^{(m-1)} + s_{t}^{(m)} \quad \text{(firing-rate adaptation)}
+\alpha_t &= \sigma\!\left(w_{\text{sal}}^\top e_t + b_{\text{sal}}\right), \qquad
+m^{\text{topic}}_{t-1} = \frac{N_{t-1}}{\max(D_{t-1}, 10^{-4})} \\
+N_t &= N_{t-1} + \alpha_t e_t, \qquad D_t = D_{t-1} + \alpha_t
 \end{aligned}
 $$
 
-- **Multi-Timescale Layer Hierarchy**: Membrane decay logits increase monotonically across layers `L0 → L13` (`decay_lo: -0.8 → 3.6`, `decay_hi: 1.2 → 5.8`), allowing lower layers to track local syntax/punctuation while upper layers track discourse structure.
-- **Exact Fast-Sigmoid Surrogate-Gradient BPTT**: Forward pass uses strict hard `0/1` Heaviside spikes; backward pass uses the smooth surrogate derivative $\frac{\partial s}{\partial v} = \frac{1}{(1 + \gamma |v - \theta|)^2}$ fused directly inside the reverse Triton scan.
-- **Homeostasis Regularization**: Adding $0.10 \sum_{l=0}^{13} (\bar{s}_l - 0.145)^2$ stabilizes firing rates at **`13.8%–16.8%`** across all 14 layers (zero dead layers, zero saturated layers, **`~85.5%` exact binary zeros** at every step — creating future headroom for sparse C++/CUDA inference acceleration).
+Injected into ALIF drive at layers $l \in \{3, 7, 11, 15\}$ via $e^{\text{topic}}_{t,l} = W^{\text{top}}_l m^{\text{topic}}_{t-1}$.
+
+### 3.2 Depthwise Causal ShortConv1d ($k = 4$)
+Applied before every ALIF layer and after every MoM $(k, q, v)$ linear projection using an $O(1)$ 3-step ring buffer $[x_{t-3}, x_{t-2}, x_{t-1}]$:
+
+$$y_{t,c} = \operatorname{SiLU}\!\left(\sum_{j=0}^{3} w_{c,j}\, x_{t-3+j, c} + b_c\right), \qquad \operatorname{SiLU}(z) = \frac{z}{1 + e^{-z}}$$
+
+### 3.3 Hard `0/1` ALIF Cortical Columns (2 Biological Microsteps / Token)
+Each layer partitions `d_model = 1280` into $G = 40$ columns × $C = 32$ independent neurons. With $h^{\text{conv}}_t = \operatorname{ShortConv}_l(h_t)$:
+
+$$
+\begin{aligned}
+\tilde{u}_t &= W_{\text{in}}\operatorname{LN}_{\text{in}}(h^{\text{conv}}_t) + b_{\text{in}} + \mathbf{1}_{l \in \{3,7,11,15\}}\, e^{\text{topic}}_{t,l} \\
+u_t &= \operatorname{LN}_{\text{no-affine}}(\tilde{u}_t) \in \mathbb{R}^{40 \times 32}
+\end{aligned}
+$$
+
+Per-neuron biological time constants (increasing monotonically from `L0` to `L17`):
+
+$$\lambda_v = \sigma(d_v), \quad \kappa_v = \sqrt{1 - \lambda_v}, \quad \lambda_a = \sigma(d_a), \quad \beta_a = \operatorname{softplus}(b_a), \quad \theta_0 = \operatorname{softplus}(\tau_0)$$
+
+Within each cortical column $g \in \{0,\dots,39\}$ with local lateral recurrent matrix $W^{\text{loc}}_g \in \mathbb{R}^{32 \times 32}$, two biological microsteps execute per token:
+
+$$
+\begin{aligned}
+&\textbf{Microstep 0:} & v_t^{(0)} &= \lambda_v v_{t-1} + \kappa_v u_t + s_{t-1} W^{\text{loc}}, & \theta_t^{(0)} &= \theta_0 + \beta_a a_{t-1} \\
+& & s_t^{(0)} &= \mathbf{1}\!\left[v_t^{(0)} - \theta_t^{(0)} \ge 0\right] \in \{0, 1\}, & \tilde{v}_t^{(0)} &= v_t^{(0)} - \theta_t^{(0)} s_t^{(0)}, & a_t^{(0)} &= \lambda_a a_{t-1} + (1 - \lambda_a) s_t^{(0)} \\
+&\textbf{Microstep 1:} & v_t^{(1)} &= \lambda_v \tilde{v}_t^{(0)} + s_t^{(0)} W^{\text{loc}}, & \theta_t^{(1)} &= \theta_0 + \beta_a a_t^{(0)} \\
+& & s_t^{(1)} &= \mathbf{1}\!\left[v_t^{(1)} - \theta_t^{(1)} \ge 0\right] \in \{0, 1\}, & v_t &= v_t^{(1)} - \theta_t^{(1)} s_t^{(1)}, & a_t &= \lambda_a a_t^{(0)} + (1 - \lambda_a) s_t^{(1)}
+\end{aligned}
+$$
+
+Firing rate and residual output:
+
+$$r^{\text{spike}}_t = \frac{1}{2}\!\left(s_t^{(0)} + s_t^{(1)}\right), \qquad o^{\text{alif}}_t = \tanh(v_t) + r^{\text{spike}}_t, \qquad h_t \leftarrow h_t + W_{\text{out}}\operatorname{LN}_{\text{out}}(o^{\text{alif}}_t)$$
+
+- **Fast-Sigmoid Surrogate BPTT**: Forward pass uses exact hard `0/1` spikes; backward pass uses $\frac{\partial s}{\partial v} = (1 + 10|v - \theta|)^{-2}$ fused inside the reverse Triton scan.
+- **Homeostasis Regularizer**: $\mathcal{L}_{\text{hom}} = \frac{0.10}{L}\sum_l (\bar{r}^{\text{spike}}_l - r^*)^2$ anchors firing rates around `~11%–14%` (`~86%–89%` exact binary zeros).
 
 ---
 
-## 4. 4-Bank Multi-Timescale Delta-Rule Fast-Weight Memory `M` (`e2mp_v5_model.py`)
+### 3.4 Key-Addressed Frozen Mixture-of-Memories `MoM v2`
 
-Attached at layers **`L3, L6, L9, L12`**, each bank maintains `H = 20` independent associative memory matrices $M_{b,h} \in \mathbb{R}^{64 \times 64}$:
+Attached at all 9 odd layers $l \in \{1, 3, 5, 7, 9, 11, 13, 15, 17\}$, each bank holds $H = 20$ heads ($K = 128, V = 64$) with `1` always-on shared slot $M^{\text{sh}}_{b,h} \in \mathbb{R}^{128 \times 64}$ + $E = 31$ routed episodic slots $M^{\text{rt}}_{b,e,h} \in \mathbb{R}^{128 \times 64}$.
 
-- **Constant $O(1)$ State Footprint**:
-  $$4 \text{ banks} \times 20 \text{ heads} \times 64 \times 64 \times 4\text{ bytes (FP32)} = 1,310,720\text{ bytes} = \mathbf{1.31\text{ MB}}$$
-  This footprint is **strictly invariant** whether the conversation is 50 tokens or 50,000 tokens long.
+#### Constant $O(1)$ Fast-Weight Memory Footprint
+$$9\text{ Banks} \times 32\text{ Slots} \times 20\text{ Heads} \times 128 \times 64 \times 4\text{ bytes (FP32)} = 188,743,680\text{ bytes} = \mathbf{188.74\text{ MB}}$$
 
-- **Error-Correcting Delta-Rule Update**:
-  For each token $t$, keys use the previous normalized hidden state $k_t = \widehat{W_k h^{\text{norm}}_{t-1}}$ (preventing trivial self-retrieval), queries use the current state $q_t = \widehat{W_q h^{\text{norm}}_t}$, and per-head decay $d_t \in (0.82, 0.9998)$ and write rate $\eta_t \in (0, 0.95)$ are dynamically gated:
-  $$
-  \begin{aligned}
-  v^{\text{old}}_t &= M_{t-1}\, k_t \\
-  M_t &= d_t\, M_{t-1} + \eta_t\, (v_t - v^{\text{old}}_t)\, k_t^\top \\
-  r_t &= M_t\, q_t
-  \end{aligned}
-  $$
-  **Why Delta Rule instead of additive linear attention?**  
-  In additive linear attention ($M_t = d_t M_{t-1} + v_t k_t^\top$), updating an existing key (`project code: DELTA-9 → OMEGA-4`) superposes both values and causes interference. The Delta Rule first **reads out and subtracts** $v^{\text{old}}_t = M_{t-1} k_t$ before writing $v_t$, enabling clean **in-place memory overwrite** (verified at `100%` `2/2` on Dim 5 and clean Turn-4 overwrite in Axis 5).
+#### Key/Query/Value & Contractive Negative-Eigenvalue Gates
+With $\bar{h}_t = \operatorname{LN}_h(h_t)$, write keys come from the **previous** step $\bar{h}_{t-1}$ (preventing trivial self-retrieval):
 
-- **Multi-Timescale Bank Specialization**:
-  - **Bank 0 (`L3`)**: `decay_lo=1.0, decay_hi=3.5` — fast local clause/phrase binding.
-  - **Bank 1 (`L6`)**: `decay_lo=1.8, decay_hi=4.5` — paragraph-scale entity-attribute binding.
-  - **Bank 2 (`L9`)**: `decay_lo=2.4, decay_hi=5.2` — cross-turn relational reasoning.
-  - **Bank 3 (`L12`, `lexical_mode=True`)**: `decay_lo=2.8, decay_hi=5.6` (slowest heads up to `d = 0.9998`, half-life `~3,500` tokens) — stores values directly in **normalized token-embedding space** (`norm(emb_t) + W_v_res h_t`) to power direct lexical recall.
+$$
+\begin{aligned}
+k_t &= \operatorname{norm}\!\left(\operatorname{ShortConv}_k(W_k \bar{h}_{t-1})\right) \in \mathbb{R}^{20 \times 128}, \qquad
+q_t = \operatorname{norm}\!\left(\operatorname{ShortConv}_q(W_q \bar{h}_t)\right) \in \mathbb{R}^{20 \times 128} \\
+v_t &= \begin{cases}
+\operatorname{ShortConv}_v(W_v \bar{h}_t), & b < 8 \text{ (semantic banks)} \\
+\operatorname{norm}(e_t) + W_{v,\text{res}}\bar{h}_t, & b = 8 \text{ (final lexical bank)}
+\end{cases}
+\end{aligned}
+$$
+
+Per-head decay and Householder write step guarantee strict contractivity ($|\lambda| < 1$ with eigenvalues spanning $(-0.95 d_t, +d_t)$):
+
+$$
+\begin{aligned}
+[g^{\text{dec}}_t,\, g^{\beta}_t] &= W_{\text{gates}}\bar{h}_t + b_{\text{gates}} \in \mathbb{R}^{40} \\
+d_t &= 0.80 + 0.19995\,\sigma(g^{\text{dec}}_t) \in (0.80,\, 0.99995) \quad (\text{half-life up to } \sim 14{,}000\text{ tokens}) \\
+\beta_t &= 1.95\,\sigma(g^{\beta}_t) \in (0,\, 1.95), \qquad \eta_t = d_t \beta_t
+\end{aligned}
+$$
+
+#### 1) Always-On Shared Working Slot (Slot 0)
+$$
+\begin{aligned}
+v^{\text{old}}_t &= (M^{\text{sh}}_{t-1})^\top k_t \\
+M^{\text{sh}}_t &= d_t M^{\text{sh}}_{t-1} + \eta_t\, k_t (v_t - v^{\text{old}}_t)^\top = d_t M^{\text{sh}}_{t-1}\!\left(I - \beta_t k_t k_t^\top\right) + \eta_t k_t v_t^\top \\
+r^{\text{sh}}_t &= (M^{\text{sh}}_t)^\top q_t
+\end{aligned}
+$$
+
+#### 2) Key-Addressed Decoupled Write/Read & 30-Slot Zero-Decay Freeze (Slots 1..31)
+Write routing uses key context $\bar{h}_{t-1}$; read routing uses query context $\bar{h}_t$:
+
+$$
+\begin{aligned}
+s_w &= \arg\max_{e \in \{0,\dots,30\}} \sigma(W_{\text{rt}} \bar{h}_{t-1})_e, \qquad g_w = \max_e \sigma(W_{\text{rt}} \bar{h}_{t-1})_e \\
+s_r &= \arg\max_{e \in \{0,\dots,30\}} \sigma(W_{\text{rt}} \bar{h}_t)_e, \qquad g_r = \max_e \sigma(W_{\text{rt}} \bar{h}_t)_e
+\end{aligned}
+$$
+
+**Frozen-Slot State Transition**:
+$$
+M^{\text{rt}}_{t,e} = \begin{cases}
+d_t M^{\text{rt}}_{t-1, s_w} + (\eta_t g_w)\, k_t\!\left(v_t - (M^{\text{rt}}_{t-1, s_w})^\top k_t\right)^\top, & e = s_w \\
+M^{\text{rt}}_{t-1, e} \quad \textbf{(zero compute, exact } d = 1.0 \textbf{ freeze!)}, & e \ne s_w
+\end{cases}
+$$
+
+Read-after-write output:
+$$r^{\text{rt}}_t = g_r \cdot (M^{\text{rt}}_{t, s_r})^\top q_t, \qquad r^{\text{total}}_t = r^{\text{sh}}_t + r^{\text{rt}}_t, \qquad h_t \leftarrow h_t + W_{\text{out,m}}\operatorname{LN}_{\text{out,m}}(r^{\text{total}}_t)$$
+
+#### 3) Chunkwise Parallel WY Tensor Core Kernel (Training)
+During training, tokens are GPU radix-sorted chronologically into variable-length `(batch, slot)` streams and chunked ($C = 32$). Letting $g_i = \sum_{u \le i}\ln d_u$, strictly lower-triangular $L_{ij} = \mathbf{1}_{i > j}\, \beta_i e^{g_i - g_j}\langle k_i, k_j\rangle$, and $A = (I + L)^{-1}$:
+
+$$W_{\text{blk}} = A\,(\beta \gamma \odot K_{\text{blk}}), \qquad U_{\text{blk}} = A\,(\eta \odot V_{\text{blk}})$$
+
+Inter-chunk state recurrence $S_{c+1} = \gamma_{\text{end}} S_c + \tilde{K}_c^\top(U_c - W_c S_c)$ and zero-copy decoupled reads run purely as Tensor Core GEMMs, matching streaming inference to **`< 2 × 10⁻⁶`** in FP32!
 
 ---
 
-## 5. Global Topic Anchor (`M_topic`) & Direct Lexical Copy (`z_copy`)
+### 3.5 SwiGLU Slow Knowledge, Anti-Ghost Copy Gate `z_copy` & Fused WebGPU LM-Head
+Every layer ends with full-width SwiGLU:
 
-1. **Global Salience Topic Anchor (`M_topic`)**:
-   A lightweight causal salience gate $\alpha_t = \sigma(w_{\text{sal}}^\top e_t)$ maintains an $O(1)$ running weighted average of past token embeddings:
-   $$\text{topic}_{t-1} = \frac{\sum_{j < t} \alpha_j e_j}{\sum_{j < t} \alpha_j + \epsilon}$$
-   projected and injected into ALIF columns at layers `L4, L7, L10, L13` to preserve long-range topical coherence.
-2. **Anti-Ghost Direct Lexical Copy (`z_copy`)**:
-   Bank 3's readout $r_{\text{lex}}$ lives directly in embedding space and adds a gated cosine-similarity logit boost to the main LM head:
-   $$z_{\text{copy}} = \text{softplus}(\gamma_{\text{copy}}) \cdot \sigma\!\left(\text{MLP}([h_{\text{fin}}, \|r_{\text{lex}}\|_{\text{rms}}])\right) \cdot \left(\hat{E}\,\hat{r}_{\text{lex}}\right)$$
-   $$\text{logits}_t = z_{\text{main}, t} + z_{\text{copy}, t}$$
-   This gate fires selectively when rare proper nouns, codes (`OMEGA-4`), or unseen multi-hop entities (`Dr. Sato`, `Tromso`) must be recalled verbatim, driving Pulser's strong blind multi-hop performance (`mhCE = 0.75, EM = 47.0%`).
+$$[a_t, b_t] = W_{12}\operatorname{LN}_{\text{ffn}}(h_t), \qquad h_t \leftarrow h_t + W_3\!\left(\operatorname{SiLU}(a_t) \odot b_t\right)$$
+
+After Layer 17, using final lexical bank readout $r^{\text{lex}}_t$ and $h^{\text{fin}}_t = \operatorname{LN}_{\text{final}}(h_t^{(18)})$:
+
+$$
+\begin{aligned}
+\rho_t &= \sqrt{\frac{1}{1280}\sum_{i=1}^{1280} (r^{\text{lex}}_{t,i})^2 + 10^{-6}}, \qquad
+g^{\text{copy}}_t = \operatorname{softplus}(c_{\text{scale}})\,\sigma\!\left(\operatorname{MLP}_{\text{copy}}\!\left([h^{\text{fin}}_t;\,\rho_t]\right)\right) \\
+z_t &= E\, h^{\text{fin}}_t + b_{\text{out}} + g^{\text{copy}}_t \cdot \widehat{E}\,\operatorname{norm}(r^{\text{lex}}_t) \in \mathbb{R}^{65536}
+\end{aligned}
+$$
+
+**Single-Pass WebGPU Identity (saves 89 MB VRAM & bandwidth)**: precomputing $\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}$ (`256 KB` FP32):
+
+$$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right) \langle E_i,\, \operatorname{norm}(r^{\text{lex}}_t)\rangle$$
+
+Our `lm_head_q8_fused` WGSL shader computes both semantic and lexical copy logits in **one single pass** over the `Q8_0` embedding table!
 
 ---
 
-## 6. Whole-Sequence Fused Triton Kernels & Exact Equivalence
+## 4. Next-Generation Preview: Pulser V7 (`1.37B-A0.47B`) Mathematical Upgrades
 
-A naive PyTorch loop over `T = 2048` tokens launches thousands of tiny kernels and runs `< 500 tok/s`. Pulser fuses both the **ALIF cortical-column scan** (`_alif_col_scan_fwd/bwd_kernel`) and the **Delta-Rule fast-weight scan** (`_delta_mem_fwd/bwd_kernel`) into single whole-sequence Triton kernels:
-- Each thread block holds an entire `32×32` `W_loc` matrix or `64×64` `M_h` head in SRAM/registers across all `T` steps.
-- Backward BPTT checkpoints `M` every `chk = 8` steps (`m_chk`) to trade negligible recompute for tiny VRAM usage (`~26,200 tok/s` on 1× RTX PRO 5000 Blackwell).
-- **Exact Train-vs-Stream Equivalence**: In FP32, `forward_seq(x)` and token-by-token `step_infer(state, x_t)` match to `< 1e-5` max absolute logit difference (verifiable in 5 seconds via `python3 quick_demo_train.py`).
+Currently training on RTX PRO 5000 Blackwell, **Pulser V7** upgrades V6.1mom with two major equations:
 
----
-
-## 7. Key Post-Training Insight: Zero-Bleed Single-Dialogue SFT
-
-For Transformers, packing multiple unrelated SFT conversations into one `2048`-token sequence with block-diagonal attention masks cleanly isolates conversations.  
-For **Pulser** (and any recurrent/fast-weight architecture with slow-decay heads), **naive cross-dialogue packing without resetting `M` leaks fast-weight state from Conversation $i$ into Conversation $i+1$**, causing cross-topic bleed and degradation during longer SFT.
-
-Our solution (`e2mp_v5_build_sft_v2_corpus.py` + `e2mp_v5_train_sft_v2.py`):
-- **One independent dialogue per training row** (`<= 1024` tokens, right-padded with loss mask `= 0` on prompt and pad tokens), so every conversation starts cleanly from **`M_0 = 0`**.
-- **Result**: Eliminated cross-dialogue bleed completely (`eduCE` held rock-solid at `2.5436 / 48.8%` through 5,000 steps, out-of-template tool calling jumped `0/5 → 5/5`, and unseen Python coding jumped `0/6 → 3/6`).
+1. **Spike-Driven Micro-Column Sparse FFN (`40 × 384 top-6 + d_shared=1024`, 1-to-1 coupled to ALIF column firing density $c_t \in [0, 1]^{40}$)**:
+   $$\ell^{\text{ffn}}_t = W_{\text{rt,ffn}}\operatorname{LN}(h_t) + c_t \odot \operatorname{softplus}(g_{\text{spike}}), \qquad \mathcal{I}_t = \operatorname{TopK}_6(\sigma(\ell^{\text{ffn}}_t)), \qquad y_t = \operatorname{SwiGLU}_{\text{sh}}(h_t) + \sum_{k \in \mathcal{I}_t} \sigma(\ell^{\text{ffn}}_{t,k})\,\operatorname{SwiGLU}_k(h_t)$$
+2. **Adaptive `1..24`-Loop Thinking Core (`L6..L11` + zero-init hop embedding $p_r = \texttt{loop\_emb}[r]$ + contractive damped residual + strictly read-only multi-hop MoM)**:
+   $$
+   \begin{aligned}
+   h^{(r)}_{\text{in}} &= (1 - \alpha) h^{(r-1)} + \alpha x_{\text{anchor}} + p_r, \qquad \alpha = \sigma(g_{\text{inj}}) \\
+   h^{(r)} &= h^{(r-1)} + \gamma_{\text{step}} \odot \operatorname{LN}_{\text{loop}}\!\left(\mathcal{F}^{\text{readonly}}_{\text{core}}(h^{(r)}_{\text{in}},\, \mathcal{M}_0) - h^{(r)}_{\text{in}}\right)
+   \end{aligned}
+   $$
+   Pass 0 writes MoM banks once ($\mathcal{M}_0$); all thinking hops $r \ge 1$ perform strictly read-only multi-hop recall (`decay = 1.0, eta = 0.0`), preserving **exact FP32 `train === stream < 1.4 × 10⁻⁶`** across arbitrary loop depths while a self-supervised convergence `halt_head` enables adaptive per-token early exit!

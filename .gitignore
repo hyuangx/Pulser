@@ -26,3 +26,4 @@ tokenizer/
 .env
 STOP_AND_SAVE
 PAUSE_STATE.json
+docs/webgpu/weights

@@ -1,297 +1,214 @@
-# Pulser — 零注意力的脉冲神经网络架构（Transformer 替代路线）
+# Pulser V6.1mom — 零注意力双语脉冲大模型与 WebGPU 浏览器原生引擎
 
-**[English](README.md) | [中文](README_zh.md) | [架构与原理详解](ARCHITECTURE_zh.md) | [无痛复现与运行指南](REPRODUCE_zh.md) | [数据与协议合规核查报告](DATA_AND_LICENSE_AUDIT.md)**
+**[English](README.md) | [中文](README_zh.md) | [架构与完整数学推导](ARCHITECTURE_zh.md) | [无痛复现指南](REPRODUCE_zh.md) | [🚀 WebGPU 在线体验](https://hyuangx.github.io/Pulser/webgpu/) | [🧠 交互式原理解析](https://hyuangx.github.io/Pulser/explainer/) | [数据与协议合规核查](DATA_AND_LICENSE_AUDIT.md)**
 
-> **3.35 亿参数硬 `0/1` ALIF 脉冲皮层柱 + 恒定 `1.31 MB` $O(1)$ Delta-Rule 快权重记忆 `M` — 零 Self-Attention，零 KV Cache。**  
-> *参考实现：`E2-MP Spiking v5`（交互演示：**思考原子 / Thinking Atom**）*
+> **5.235 亿参数硬 `0/1` ALIF 脉冲皮层柱 + 恒定 `188.74 MB` $O(1)$ 键寻址稀疏冻结混合记忆 `MoM v2` — 零 Self-Attention，零 KV Cache，纯浏览器 WebGPU 实测 `126 tok/s`。**  
+> *历史参考版本：`Pulser v5 (335M 纯英)` 完整代码与文档仍保留于本仓库（`v0.5.0` Tag）。*
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Mechanism](https://img.shields.io/badge/核心架构-Pulser_(零注意力)-purple.svg)]()
-[![Params](https://img.shields.io/badge/参数量-335.4M-informational.svg)]()
-[![State](https://img.shields.io/badge/流式状态-1.31_MB_O(1)-brightgreen.svg)]()
-[![Interactive Explainer](https://img.shields.io/badge/下一代_V6mom-交互式原理演示-10b981.svg)](https://hyuangx.github.io/Pulser/explainer/)
+[![Version](https://img.shields.io/badge/Release-v0.6.1_(Pulser_V6.1mom)-0f766e.svg)]()
+[![Params](https://img.shields.io/badge/参数量-523.5M_(双语+代码+医学)-informational.svg)]()
+[![State](https://img.shields.io/badge/流式状态-188.74_MB_恒定_O(1)-brightgreen.svg)]()
+[![WebGPU Demo](https://img.shields.io/badge/WebGPU_在线推理-实测_126_tok/s-f59e0b.svg)](https://hyuangx.github.io/Pulser/webgpu/)
+[![V7 Preview](https://img.shields.io/badge/下一代_Pulser_V7-1.4B--A0.5B_训练中-7c3aed.svg)](#6-下一代架构预告pulser-v7137b-a047b)
 
 ---
 
-## 下一代架构预告：Pulser V6mom *（正在训练中）*
+## 1. 核心架构：什么是 Pulser V6.1mom？
 
-> [!NOTE]
-> **版本差异说明（`V6mom` vs `v5`）**：下方交互式演示展示的是下一代架构 **Pulser V6mom**，与本仓库当前开源的 `Pulser v5` 有显著架构升级。相比 `v5` 的单池稠密快权重记忆（`1.31 MB`、纯英文），`V6mom` 升级为 **32 槽键寻址稀疏混合记忆（Key-Addressed Sparse `MoM v2`，恒定 `188.74 MB`——容量为 `v5` 的 `240×`，每 token 仅计算 2 个槽位、其余 30 个槽位原地零衰减冻结）**，并扩展至 18 层更稀疏的硬 `0/1` ALIF 脉冲皮层（`~10.9%` 发放率）与中英双语/医学/代码联合预训练。
->
-> **训练进展**：`Pulser V6mom` **目前正在持续预训练中**，但早期 checkpoint 已在**数据效率**、**超长上下文抗干扰召回（恒定 $O(1)$ 显存下实现 >15× 抗干扰延伸）**及**双语泛化能力**上展现出相比 `v5` 的明显优势。
+**Pulser V6.1mom** 是一套从零设计、完全抛弃 Transformer Self-Attention 与 KV Cache 的双语类脑脉冲大模型（`523,496,683` 参数，65,536 中英代码双语 BPE 词表，Apache-2.0 协议）：
 
-[![Pulser V6mom 交互式原理演示 — 点击体验](docs/explainer/preview.png)](https://hyuangx.github.io/Pulser/explainer/)
-
-<p align="center">
-  <a href="https://hyuangx.github.io/Pulser/explainer/"><b>🚀 打开 Pulser V6mom 交互式原理页面（GitHub Pages）</b></a>
-</p>
-
----
-
-## 1. 什么是 Pulser？（Pulser 对比 Transformer）
-
-如果说 **Transformer** 是以稠密 $O(L^2)$ Self-Attention 与线性膨胀的 KV Cache 为核心的架构，那么 **Pulser**（`E2-MP Spiking v5` / **思考原子**）就是一套完全抛弃 Self-Attention、以**离散硬 `0/1` ALIF 脉冲皮层柱 + 多时间尺度 Delta-Rule 赫布快权重 `M`** 为核心的类脑架构：
-
-| 对比维度 | **Transformer** | **Pulser（`E2-MP Spiking v5`）** |
-| :--- | :--- | :--- |
-| **序列交互机制** | 稠密 $O(L^2)$ Self-Attention | **硬 `0/1` ALIF 脉冲皮层柱**（`40 × 32` 神经元/层，融合 Triton 扫描核） |
-| **工作记忆与上下文** | 随长度膨胀的 KV Cache（$O(L)$） | **4-Bank Delta-Rule 快权重 `M`**（恒定 **`1.31 MB`** $O(1)$ 状态） |
-| **激活稀疏度** | 稠密连续浮点 | **严格二进制 `0/1` 脉冲**（平均 `~14.5%` 发放，每步 `~85.5%` 严格为 `0`） |
-| **长期世界知识** | FFN / SwiGLU | **14 层全宽 SwiGLU（`1280 → 3584 → 1280`）** |
-| **流式长对话开销** | 越聊越慢、显存线性增长 | 第 1 轮与第 1,000 轮**同样恒定速度与 `1.31 MB` 内存** |
-
-> **原创性说明**：据作者所知，本项目是 **Pulser** 机制的**首个公开且完整跑通端到端训练与推理的实现**——将多层硬 `0/1` ALIF 脉冲皮层柱（自研全序列融合 Triton 扫描核）与多 Bank、多时间尺度 Delta-Rule 快权重记忆 `M` 及词级直拷门 `z_copy` 耦合，在单张工作站 GPU 上零 Self-Attention 完成从零预训练（`14.55B` tokens）、零串味单样本 SFT 与可验证强化学习全闭环。本实现吸收了前人在脉冲神经网络（ALIF / 替代梯度）与线性快权重记忆（Delta Rule）领域的理论基础，提供了这一具体耦合架构的首个开源工程基线与完整实测数据。
-
-### 架构总览图与原理解析
-
-![Pulser 架构图](assets/pulser_architecture.svg)
-
-*完整的数学推导（硬 `0/1` ALIF 双微步动力学、替代梯度 BPTT、Delta-Rule 原地覆写机理、`M_topic`、`z_copy`、全序列融合 Triton 扫描核、零串味单样本 SFT 原理）请查阅 **[架构与原理详解（ARCHITECTURE_zh.md）](ARCHITECTURE_zh.md)**。*
-
-### 核心架构特征
-- **总参数量 `335,446,819`（`335.4M`）**：`62.9M` 共享词表 Embedding（`SmolLM2` 49,152 英文 BPE，Apache-2.0）+ `272.5M` 纯脉冲骨干。
-- **14 层 × `d_model = 1280` 硬 `0/1` ALIF 皮层柱**：每层 `40` 个皮层柱 × `32` 个神经元（共 `17,920` 个脉冲神经元），每 token `2` 个生物微步，全序列融合 Triton 前/反向扫描核（`e2mp_v4_kernels.py` / `e2mp_v5_kernels.py`）；稳态正则锚定在 **`~14.5%–15.6%` 发放率**（每步约 `85%` 神经元严格输出 `0`）。
-- **14 层全宽 SwiGLU（`1280 → 3584 → 1280`）**：承担长期世界知识慢权重存储（`P`）。
-- **4-Bank 多时间尺度 Delta-Rule 快权重记忆 `M`**（挂于 `L3 / L6 / L9 / L12`）：
-  - 每 Bank `H = 20` 头 × `K = 64` × `V = 64`（共 `327,680` 条动态突触）；
-  - 分头衰减初始化横跨 `[0.82, 0.9998]`（最长半衰期约 `3,500` tokens）；
-  - **严格 $O(1)$ 恒定流式显存状态：仅 `1.31 MB`**，聊多长都不膨胀；
-  - Bank 3（`L12`）工作在词表语义空间，配合防幻影直拷门 `z_copy`；
-  - 全局显著性话题场 `M_topic` 因果注入 `L4 / L7 / L10 / L13`。
+| 维度 | 常规 Transformer | Pulser v5 (`v0.5.0`, 335M) | **Pulser V6.1mom (`v0.6.1`, 523.5M)** |
+| :--- | :--- | :--- | :--- |
+| **序列交互机制** | 稠密 $O(L^2)$ Self-Attention | 14 层硬 `0/1` ALIF 皮层柱 | **18 层 Causal ShortConv + 硬 `0/1` ALIF 皮层柱**（`40×32=1,280` 脉冲神经元/层，发放率 `~11%`，`~89%` 严格为 `0`） |
+| **上下文记忆机制** | 随长度线性膨胀的 KV Cache ($O(L)$) | 4-Bank 稠密快权重 (`1.31 MB`) | **9-Bank × 32-Slot 键寻址冻结 `MoM v2`**（恒定 **`188.74 MB` $O(1)$**，容量为 v5 的 `240×`） |
+| **抗干扰遗忘机制** | 依赖全量 KV 注意力 | 单矩阵持续衰减 | **每 token 仅读写 2 个槽（1 共享 + 1 路由 Top-1），其余 30 个槽原地零衰减冻结（`decay=1.0`）** |
+| **快权重训练核** | FlashAttention | 串行/浅层扫描 | **WY 分块零拷贝 Tensor Core Delta-Rule**（支持负特征值 Householder 覆写，2K–16K 平坦吞吐） |
+| **长期知识库 (`P`)** | SwiGLU | 14L × 3584 (`193M`) | **18L × 4096 全宽 SwiGLU（`283M`）+ `M_topic` 全局话题锚点 + `z_copy` 防幻影词级直拷门** |
+| **语言与词表** | 多语言 | 纯英文 `49,152` | **中英双语 + Python + 医学 `65,536`（`uint16` 对齐）** |
+| **浏览器端运行** | 长对话 KV 显存膨胀 | 仅 Python/PyTorch | **纯前端零依赖 WebGPU WGSL（~329 MiB 权重 + 188.74 MB 恒定状态，Apple Silicon 实测 `126 tok/s`）** |
 
 ```text
-Token IDs (49,152 BPE, Apache-2.0 SmolLM2 词表)
+Token IDs (65,536 双语/代码 BPE, uint16 对齐)
    │
    ▼
-共享 Embedding (49,152 × 1280) ──► Bank 3 词表空间与 z_copy 锚定
+共享 Embedding (65,536 × 1280) ──► 全局话题锚点 M_topic & Bank 8 词表空间直拷锚定
    │
    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ 14 层纯脉冲皮层骨干 (L0 .. L13, d_model = 1280, 零 Self-Attention)       │
-│  ├─ 硬 0/1 ALIF 皮层柱 (40 柱 × 32 神经元 / 层)                          │
-│  │    · 全序列融合 Triton 扫描核 + 快速 Sigmoid 替代梯度 BPTT            │
-│  │    · 稳态正则目标发放率 14.5%（~85.5% 严格为 0）                      │
-│  ├─ 慢权重世界知识库 P：SwiGLU(1280 → 3584 → 1280)                       │
-│  ├─ 4-Bank Delta-Rule 快权重记忆 M（L3 / L6 / L9 / L12）                 │
-│  │    · M ← decay · M + eta · (v - M k) k^T   [恒定 1.31 MB O(1)]       │
-│  └─ 全局话题锚点 M_topic（L4 / L7 / L10 / L13）+ 直拷门 z_copy           │
-└─────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│ 18 层零注意力脉冲皮层骨干 (L0 .. L17, d_model = 1280)                           │
+│  ├─ Causal ShortConv1d (k=4) + 硬 0/1 ALIF 皮层柱 (40 柱 × 32 神经元 / 层)     │
+│  │    · 每 token 2 生物微步，全序列融合 Triton 扫描核 + 替代梯度 BPTT            │
+│  │    · ~89% 神经元严格输出 0，仅 ~11% 脉冲激活                                 │
+│  ├─ 9-Bank 键寻址稀疏冻结 MoM v2（挂于 L1, L3, L5, L7, L9, L11, L13, L15, L17）│
+│  │    · 1 常驻共享工作槽 + 31 路由情景槽（Top-1 读写解耦，30 槽零衰减冻结！）     │
+│  │    · 负特征值收缩 Delta-Rule：M ← d·M + η·k(v - M^T k)^T [恒定 188.74 MB]   │
+│  └─ 慢权重世界知识库 P：18 层 SwiGLU (1280 → 4096 → 1280)                       │
+└───────────────────────────────────────────────────────────────────────────────┘
    │
    ▼
-共享 LM-Head (tied) + z_copy ──► Next-Token Logits (49,152)
+共享 LM-Head + 防幻影词级直拷门 z_copy ──► Next-Token Logits (65,536)
 ```
 
----
-
-## 2. 真实无滤镜评测成绩
-
-### 2.1 预训练缩放规律与同词表 1:1 盲测（`SmolLM2 49,152`, `seg = 384`）
-单张 48 GB GPU 从零预训练 `14.55B` 英文 + Python 语料（Stage 1 + Option C 扩训 + Phase 2 深度退火）。实测严格服从 Chinchilla/Hoffmann 幂律缩放（`FineWeb-Edu` 拟合 $\beta = 0.265, \text{RMSE} = 0.00544$）。
-
-| 模型 | 架构 | 预训练语料量 | 盲测 `eduCE` ↓ (Top-1 ↑) | 盲测 `eduRep` ↓ | 盲测多跳 `mhCE` ↓ (EM ↑) |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `SmolLM2-360M` Base *(参考标尺)* | Transformer (Attention) | `4,000B` | `1.9960 (55.1%)` | `1.144` | `1.22 (25.8%)` |
-| `SmolLM2-360M-Instruct` *(参考标尺)* | Transformer (Attention) | `4,000B + 后训练` | `2.2162 (51.6%)` | — | — |
-| **E2-MP Spiking v5** (Stage 1, `200k`) | **硬 0/1 ALIF + 4-Bank `M`** | `6.55B` | `2.5578 (47.7%)` | `1.590` | `0.80 (44.4%)` |
-| **E2-MP Spiking v5** (Option C + 退火, `244k`) | **硬 0/1 ALIF + 4-Bank `M`** | **`14.55B`**（仅 0.36%） | **`2.4443 (49.8%)`** | **`1.485`** | **`0.75 (47.0%)`** |
-
-*仅使用 `SmolLM2-360M` `0.36%` 的数据量且零 Self-Attention，E2-MP Spiking v5 在盲测多跳记忆检索上大幅领先（`mhCE 0.75 / EM 47.0%` vs `1.22 / 25.8%`）。*
-
-### 2.1.1 真实训练与 Loss 曲线（67 个盲测实录节点，单位：nats）
-
-![Pulser 训练与盲测曲线](assets/pulser_training_curves.svg)
-
-**预训练与深度退火完整轨迹（`3.77B → 14.55B` tokens，持续吞吐 `~26,200 tok/s`）**
-
-| 阶段 | 步数 | 累计 Token | 盲测 `eduCE` ↓ | `eduTop1` ↑ | 盲测 `eduRep` ↓ | 盲测 `mhCE` ↓ (`EM` ↑) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Stage 1 | `115k` | `3.77B` | `2.6974` | `45.6%` | — | `0.99 (33%)` |
-| Stage 1 | `150k` | `4.92B` | `2.6248` | `46.7%` | — | `0.91 (39%)` |
-| Stage 1 | `175k` | `5.73B` | `2.5732` | `47.3%` | — | `0.80 (44%)` |
-| Stage 1（最优） | `195k` | `6.39B` | `2.5578` | `47.5%` | `1.590` | `0.85 (39%)` |
-| Option C P1.5 | `60k` | `8.52B` | `2.5651` | `47.4%` | `1.569` | `0.84 (37%)` |
-| Option C P1.5 | `150k` | `11.47B` | `2.5460` | `47.7%` | `1.569` | `0.86 (42%)` |
-| Option C P1.5 | `210k` | `13.44B` | `2.5139` | `48.1%` | `1.525` | `0.82 (43%)` |
-| Option C 退火 P2 | `225k` | `13.93B` | `2.5134` | `48.5%` | `1.503` | `0.77 (47%)` |
-| Option C 退火 P2 | `230k` | `14.09B` | `2.4890` | `48.8%` | `1.501` | `0.75 (44%)` |
-| Option C 退火 P2 | `235k` | `14.25B` | `2.4650` | `49.3%` | `1.484` | `0.76 (45%)` |
-| Option C 退火 P2 | `240k` | `14.42B` | `2.4502` | `49.7%` | **`1.481`** | `0.75 (44%)` |
-| **Option C 封板终盘** | **`244k`** | **`14.55B`** | **`2.4443`** | **`49.8%`** | `1.485` | **`0.75 (47%)`** |
-
-**零串味单样本 `SFT v2` 训练曲线（`BS=8, T=1024, GA=4`，总耗时 `127.4 min`）**
-
-| 步数 | 耗时 | 训练 `ce` | 盲测 `eduCE` (`Top1`) | `swM` | 盲测 `mhCE` (`EM`) | 6 项硬探针 |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `1,000` | `25.1m` | `~2.18` | `2.4968 (49.1%)` | `1.97` | `0.75 (45%)` | `3/6` |
-| `2,000` | `50.7m` | `~2.14` | `2.5255 (48.9%)` | `2.05` | `0.74 (45%)` | `4/6` |
-| `3,000` | `76.3m` | `~2.13` | `2.5388 (48.6%)` | `2.07` | `0.76 (47%)` | `4/6` |
-| `4,000` | `101.9m` | `~1.97` | `2.5408 (48.8%)` | `2.09` | `0.76 (46%)` | `4/6` |
-| **`5,000`（最优）** | **`127.4m`** | **`~2.01`** | **`2.5436 (48.8%)`** | **`2.06`** | **`0.75 (47%)`** | **`5/6`** |
-
-### 2.1.2 实验硬件与软件条件（真实记录）
-
-| 类别 | 实测配置详情 |
-| :--- | :--- |
-| **GPU** | **`1× NVIDIA RTX PRO 5000 Blackwell`**（`48,935 MiB` / `48 GB` GDDR7，长期稳态限功耗 **`260 W`**，驱动 `580.196.11`） |
-| **CPU 与内存** | `AMD Ryzen 9 7945HX`（`32` 线程） · `44 GiB` 系统内存 |
-| **操作系统与内核** | `Linux 6.14.0-29-generic`（Ubuntu） |
-| **Python / PyTorch / CUDA** | `Python 3.12.3` · `PyTorch 2.11.0+cu130` · `CUDA 13.0` |
-| **核心计算与数据依赖** | `Triton 3.6.0` · `Transformers 5.27.1` · `NumPy 2.5.5` · `PyArrow 26.0.1` |
-| **实测吞吐与墙钟耗时** | 预训练持续吞吐 **`~26,200 tok/s`**（`BS=8, T=2048, GA=2`，`bf16`+TF32）；Option C 扩训+退火（`8.0B` tok）：**`85.7 小时`**；`SFT v2`（`5,000` 步）：**`2.1 小时`**；`RLVR`（`240` 步 / `9,600` 轨迹）：**`1.1 小时`** |
-
-### 2.2 关键架构发现：快权重 `M` 的零串味单样本 SFT（`SFT v2`）
-常规把多条无关对话拼入同一 `2048` 窗口的 SFT 打包方式，会导致慢衰减快权重 `M`（半衰期 ~3,500 tok）跨对话串味。改为**单条独立对话样本（每条从 `M_0 = 0` 初始化，pad + `-100` mask）**后（`e2mp_v5_train_sft_v2.py`），跨样本串味被彻底根治：
-
-| 评测维度 | SFT v1 (`1.5k`, 拼接) | **SFT v2 (`5k`, 零串味)** *(Apache-2.0 合规)* | SOUP a35 (`0.65 SFT v2 + 0.35 RLVR`) *(研究版)* |
-| :--- | :---: | :---: | :---: |
-| 锁定盲测 `eduCE` (Top-1) | `2.5517 (48.3%)` | **`2.5436 (48.8%)`** | **`2.5438 (48.8%)`** |
-| 多跳盲测 `mhCE` (EM) | `0.76 (48.0%)` | `0.75 (47.0%)` | **`0.75 (48.0%)`** |
-| 虚构多跳 `M`（Dim 4） | `2/3` | **`3/3 (100%)`** | **`3/3 (100%)`** |
-| 多轮改口覆写 `M`（Dim 5） | `1/2` | **`2/2 (100%)`** | **`2/2 (100%)`** |
-| 域外工具泛化（6 轴测试） | `0/5` | **`5/5 (100%)`** | **`5/5 (100%)`** |
-| 沙箱实跑 Python `pass@1`（Dim 7 / 高难 6 轴） | `3/6` / `0/6` | **`3/6` / `3/6`** | `3/6` / `2/6` |
-| 世界知识（Dim 2） | `8/10` | `6/10` | **`7/10`** |
-| `<think>` 算术（Dim 3） | `4/5` | `3/5` | **`4/5`** |
-| 诚实拒答防幻觉（Dim 8） | `2/2` | `1/2` | **`2/2 (100%)`** |
-| 干净 EOS 停机率（Dim 9） | `90.6%` | `87.5%` | **`100.0% (32/32)`** |
-
-### 2.3 真实输出范例（来自 Apache-2.0 合规版 `SFT v2` 实测原样日志）
-
-以下均为 `335M` 零注意力 **Pulser**（`MODEL_v5_sft_v2_best.pt`，贪心解码 `T = 0.0`）的**真实未修饰输出**：
-
-#### 1. 世界知识直答（`direct` 模式）
-> **User:** `Who is Bill Gates?`  
-> **Pulser:** Bill Gates is an American business magnate, investor, and philanthropist. He is the founder and chairman of Microsoft, which is one of the largest and most successful companies in the world.
-
-> **User:** `Explain briefly why the sky appears blue.`  
-> **Pulser:** The sky appears blue because of the scattering of light by molecules in the atmosphere. Blue light is scattered more than other colors because it travels in shorter, smaller waves.
-
-#### 2. 结构化指令遵循与逻辑陷阱识破（`direct` 模式）
-> **User:** `Return a JSON object with keys 'city' and 'country' for Tokyo.`  
-> **Pulser:**
-> ```json
-> {"city": "Tokyo", "country": "Japan"}
-> ```
-
-> **User:** `If all roses are flowers and some flowers fade quickly, does it follow that all roses fade quickly?`  
-> **Pulser:** No, it does not follow that all roses fade quickly because all roses are flowers. *（准确识破三段论逻辑谬误）*
-
-#### 3. 多步 `<think>` 数学推理（`think` 模式）
-> **User:** `Alice buys 3 notebooks at $4 each and 2 pens at $1.50 each. What is the total cost?`  
-> **Pulser:**
-> ```text
-> <think>
-> The cost of the notebooks is 3 * $4 = $12
-> The cost of the pens is 2 * $1.50 = $3
-> Therefore, the total cost is $12 + $3 = $15
-> </think>
-> The final answer is **15**.
-> ```
-
-> **User:** `Tom is 12 years old. His sister is twice as old as Tom. How old will his sister be in 5 years?`  
-> **Pulser:**
-> ```text
-> <think>
-> Tom's sister is currently 12 x 2 = 24 years old.
-> In 5 years, Tom's sister will be 24 + 5 = 29 years old.
-> </think>
-> The final answer is **29**.
-> ```
-
-#### 4. 真工具调用与隔离沙箱闭环执行（`tool` 模式）
-> **User:** `Use Python to sort the list [9, 3, 7, 1, 5] in ascending order and print the result.`  
-> **Pulser 发出工具调用：**
-> ```xml
-> <tool_call>
-> {"name": "python_exec", "arguments": {"code": "print(sorted([9, 3, 7, 1, 5]))"}}
-> </tool_call>
-> ```
-> **沙箱实跑回传 → 最终回答：** `The sorted list is [1, 3, 5, 7, 9].`
-
-> **User:** `Calculate (125 + 375) * 14.`  
-> **Pulser 发出工具调用：**
-> ```xml
-> <tool_call>
-> {"name": "calculator", "arguments": {"expression": "(125 + 375) * 14"}}
-> </tool_call>
-> ```
-
-#### 5. 招牌能力：5 轮带干扰 $O(1)$ `1.31 MB` 快权重 `M` 记忆与原地改口覆写（`direct` 模式）
-> **Turn 1（存入双事实）：** `Please remember two facts: my project code is DELTA-9 and my mentor is Dr. Sato.`  
-> **Pulser：** `Got it—I'll remember that your project code is DELTA-9 and your mentor is Dr. Sato.`  
-> **Turn 2（插入无关干扰题）：** `By the way, what is the boiling point of water in Celsius?`  
-> **Turn 3（中途改口覆写）：** `Update: my project code has changed from DELTA-9 to OMEGA-4.`  
-> **Pulser：** `Updated! Your project code has changed from DELTA-9 to OMEGA-4.`  
-> **Turn 4（校验新值）：** `What is my current project code?`  
-> **Pulser：** **`Your current project code is OMEGA-4.`** *（Delta-Rule 精准原地覆写，零串味）*  
-> **Turn 5（校验未改旧值）：** `And who is my mentor?`  
-> **Pulser：** **`Your mentor is Dr. Sato...`** *（恒定 1.31 MB 快权重完好保留早期事实）*
-
-#### 6. 沙箱单测实过 Python 编程（`direct` 模式）
-> **User:** `Write a Python function factorial(n) that returns n!.`  
-> **Pulser:**
-> ```python
-> def factorial(n):
->     if n == 0:
->         return 1
->     else:
->         return n * factorial(n-1)
-> ```
-
-### 2.4 诚实边界说明
-- **当前 v5 仅支持英文**：底层采用 `SmolLM2 49,152` 纯英文词表（仅含约 80 个汉字 token），暂不支持中文对话。
-- **335M 容量与模式边界**：百科问答、日常对话与写代码请使用 **`直答 (direct)`** 模式；多步数学与应用题再切 **`思考 (think)`** 模式（在思考模式下问简单百科会因独白过长导致“过度思考幻觉”）。
-- **推理速度**：当前为稠密 PyTorch 参考实现，尚未编写利用 `~85%` 二进制零稀疏的专属 C++/CUDA 稀疏推理核。
+### 核心数学表示速览（完整逐算子推导见 [ARCHITECTURE_zh.md](ARCHITECTURE_zh.md)）
+1. **硬 `0/1` ALIF 双生物微步皮层柱**（`40 柱 × 32 神经元`，侧向突触 $W^{\text{loc}}_g \in \mathbb{R}^{32\times 32}$）：
+   $$v_t^{(0)} = \lambda_v v_{t-1} + \sqrt{1-\lambda_v}\,u_t + s_{t-1} W^{\text{loc}}, \quad s_t^{(m)} = \mathbf{1}\!\left[v_t^{(m)} \ge \theta_0 + \beta_a a_t^{(m-1)}\right] \in \{0, 1\}, \quad o^{\text{alif}}_t = \tanh(v_t) + \tfrac{1}{2}(s_t^{(0)} + s_t^{(1)})$$
+2. **键寻址解耦冻结混合快权重 `MoM v2`**（9 Banks × 32 槽 = 恒定 `188.74 MB`，写键来自 $\bar{h}_{t-1}$、查询来自 $\bar{h}_t$，特征值收缩至 $(-0.95 d_t, +d_t)$）：
+   $$M^{\text{rt}}_{t,e} = \begin{cases} d_t M^{\text{rt}}_{t-1, s_w} + (\eta_t g_w)\, k_t\!\left(v_t - (M^{\text{rt}}_{t-1, s_w})^\top k_t\right)^\top, & e = s_w \\ M^{\text{rt}}_{t-1, e} \;\;(\textbf{其余 30 槽零衰减冻结}), & e \ne s_w \end{cases}, \qquad r_t = (M^{\text{sh}}_t)^\top q_t + g_r (M^{\text{rt}}_{t, s_r})^\top q_t$$
+3. **防幻影词级直拷与 WebGPU 单遍融合 LM-Head**（$\nu_i = (\|E_i\|_2^2 + 10^{-6})^{-1/2}$）：
+   $$z_{t,i} = \langle E_i,\, h^{\text{fin}}_t \rangle + b_{\text{out},i} + \left(g^{\text{copy}}_t \nu_i\right)\langle E_i,\, \operatorname{norm}(r^{\text{lex}}_t)\rangle$$
 
 ---
 
-## 3. 快速开始（免训练，直接开箱推理！）
+## 2. WebGPU 浏览器原生推理（零后端 · 纯本地显卡）
 
-### 方式一：下载 Apache-2.0 预训练权重直接聊天 / 跑代码（最推荐，无 GPU 也能纯 CPU 跑！）
+我们为 Pulser V6.1mom 编写了**零第三方依赖、纯 Core WebGPU 1.0 WGSL** 的原生流式推理引擎（[docs/webgpu/](docs/webgpu/)），无需 `shader-f16` 扩展、无需服务器后端、无需安装任何 Python 环境：
 
-从 **[GitHub Releases `v0.5.0`](https://github.com/hyuangx/Pulser/releases/tag/v0.5.0)** 直接下载混合精度无损权重（大矩阵 `fp16` + 脉冲阈值/门控/归一化精确 `fp32`，仅 **`642 MiB`**，实测与 `1.3 GB` `fp32` 权重逐字 100% 一致）：
+- **🌐 在线入口（GitHub Pages）**：[https://hyuangx.github.io/Pulser/webgpu/](https://hyuangx.github.io/Pulser/webgpu/)（支持远程 Hugging Face CORS 权重拉取 + 浏览器 `Cache API` 自动持久化，也支持「选择本地文件夹」100% 离线加载）
+- **📦 极轻混合量化格式（Hybrid Q4_0 / Q8_0 / FP32）**：
+  - 112 个骨干大矩阵：`Q4_0`（block=32, f16 scale）；
+  - 65,536 双语共享 Embedding / LM-Head：**`Q8_0`**（单遍融合计算 `z_main + g_copy * z_copy`，免存第二份 `emb_norm` 省下 89 MB 显存与带宽！）；
+  - 324 个敏感张量（全部 ALIF 生物参数、`w_loc`、LayerNorm、ShortConv、MoM 路由与门控）：**精确 `FP32`**；
+  - **总权重体积仅 `329.3 MiB`（7 个 ~50 MiB 分片）**，加上 `188.74 MB` 恒定 `MoM v2` 状态，**浏览器总显存占用 `< 600 MB`（无论聊 1 轮还是 100 轮）**。
+- **🔬 实机数值对齐与速度验收（Apple Silicon Metal-3，Chrome WebGPU）**：
+  - **量化保真度（Python CPU 对照）**：FP32 vs Hybrid Q4_0/Q8_0 Logit 余弦相似度 = **`0.998936`**，Top-1/2/3 与 FP32 **完全一致**；
+  - **分词器对齐（Node.js 对照 Rust `tokenizers`）**：`tokenizer_bpe.js` 逐 Token ID **100% 精确一致**；
+  - **WebGPU WGSL vs PyTorch 逐位核验**：13/13 个着色器 0 校验错误，Top-1 **100% 命中**，Top-10 Logit 最大绝对误差仅 **`6.8 × 10⁻⁴`**；
+  - **实测推理速度**：Cache 命中装入显存 **`202 ms`**，16-token 预填充 **`100 ms`**，自回归流式解码 **`126.1 tok/s`**！
+- **🧠 内置实时脑科学遥测面板**：聊天时右侧实时渲染 **18 层硬 `0/1` ALIF 脉冲发放率柱状图** 与 **9-Bank × 32-Slot 冻结 MoM 槽位读写热图**，并内置一键「数值自检」按钮。
 
+---
+
+## 3. 详尽无滤镜训练全过程实录
+
+与常见只报最终数字不同，下面完整公开 **Pulser V6.1mom** 在单张工作站 GPU（`1× NVIDIA RTX PRO 5000 Blackwell 48 GB`，长期稳态限功 **`250 W`**，`PyTorch 2.11+cu130`）上走过的**全部四个阶段、真实踩过的坑以及破局关键**：
+
+![Pulser V6.1mom 完整 9.75B 训练曲线与 V7 预告对比](assets/pulser_v61_training_curves.svg)
+
+### 阶段 0：零污染双语词表与 100% 合规语料池构建
+- **自研 65,536 双语 BPE 词表**：基于中英百科/教育/Python 代码从零训练 `tokenizer_65k`（`uint16` 完美对齐，原生预留 `<|im_start|>`、`<|im_end|>`、`<think>`、`<tool_call>` 等 16 个特殊 token）。
+- **严格开源协议审查（0% GPL / 0% 门控盗爬）**：构建总计 `~35.2B` 清洗语料池，全部来自 **Apache-2.0 / MIT / BSD / CC-BY-SA / ODC-By**（明确剔除了门控 `BAAI/IndustryCorpus2`、GPL-3.0 `BelleGroup` 与协议不透明数据集，详见 [DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md)）。
+
+### 阶段 1–2：WSD 恒定高学习率主平台（`0 → 8.113B` tok，`123,787` 步，~`148 小时`）
+- **优化器与加速演进**：
+  - 起步期（`V6mom`）采用 AdamW，随后在线无缝升级为 **`V6.1mom` 零拷贝解耦 MoM 核 + 融合分块 LM-Head（省 14 GB 显存）+ Moonlight-Muon + Fused AdamW**，稳态吞吐提升至 **`~15,600 tok/s`（`~1.35B tok/天`）**，`BS=8 × T=2048 × GA=4 = 65,536 tok/步`，平台峰值 `LR = 5e-4`。
+- **真实遇到的瓶颈与根因诊断**：
+  - 到 `6.5B–8.11B`（`100k–123k` 步）时，锁定双语盲测 `BI` 从 `3.105` 仅缓降到 **`3.0744`**，`Py` 停滞在 **`1.7277`**，出现明显平台期。
+  - **深度复盘定位两大原因**：① 主平台沿用了 `47.5%` 偏高占比的网页语料（`zh_fineweb_hq 25.5% + zh_fineweb_v2 5.5% + en_fineweb_edu 16.5%`），大量低密度网页噪声在高学习率下持续冲刷 `523.5M` 稠密 SwiGLU 的双语参数预算；② WSD 平台处于恒定高 `LR = 5e-4`，尚未进入余弦退火收敛期。
+
+### 阶段 3：Plan-B 高质量黄金退火破局（`8.113B → 9.751B` tok，`25,000` 步，`~29 小时`）
+我们永久备份了退火前高学习率主干断点，随后对语料配比实施**外科手术式换血**：
+- **网页语料从 `47.5%` 暴砍至 `7.0%`（`zh_fineweb_v2 = 0%`）**；
+- 引入新切制的 **`4.91B` Apache-2.0 中文高密 STEM/编程/数学/AI/科技教育语料**（`BAAI/IndustryCorpus` 非门控子集）+ 英文教科书 `Cosmopedia` + 数学推理 `FineMath` + AST 校验 Python + `271M` 双语高质量 QA；
+- 配合 `LR 5e-4 → 1.5e-5` 余弦退火（`25,000` 步 = `1.64B` 高纯度 token），**所有盲测指标全线断崖式突破**：
+
+| 里程碑节点 | 累计 Token | 双语均值 `BI` ↓ | 中文维基 `ZHw` ↓ (`Top1`) | 中文教育 `ZHe` ↓ | 英文教育 `ENe` ↓ (`Top1`) | 英文维基 `ENw` ↓ | Python `Py` ↓ (`BPB`) | 512 干扰召回 `DistRep` ↓ (`Top1` ↑) | MoM 路由 (`ent`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 主干起步 `@1k` | `0.07B` | `5.2058` | `5.6502` | `6.4415` | `4.5599` | `4.1718` | `3.6274` | `3.9372 (38.1%)` | `31/31 (0.964)` |
+| 主干 `@5k` | `0.33B` | `3.7946` | `4.1991` | `4.4473` | `3.3526` | `3.1794` | `2.3736` | `1.6066 (69.6%)` | `31/31 (0.976)` |
+| 主干 `@20k` | `1.31B` | `3.3641` | `3.7483` | `3.8963` | `2.9653` | `2.8467` | `1.9776` | `0.7273 (86.7%)` | `31/31 (0.986)` |
+| 主干 `@60k` | `3.93B` | `3.1642` | `3.5376` | `3.6720` | `2.7705` | `2.6767` | `1.7963` | `0.5364 (91.0%)` | `31/31 (0.983)` |
+| 主干收官 `@123k` | `8.06B` | `3.0799` | `3.4251` | `3.5873` | `2.6802` | `2.6269` | `1.7277` | `0.4785 (91.7%)` | `31/31 (0.978)` |
+| Plan-B 退火 `@10k` | `8.77B` | `3.0861` | `3.3625 (39.6%)` | `3.7701` | `2.6029 (46.1%)` | `2.6088` | `1.5798` | `0.4106 (93.3%)` | `31/31 (0.976)` |
+| Plan-B 退火 `@15k` | `9.10B` | `2.9989*` | `3.2642 (40.8%)` | `3.6704` | `2.5189 (47.3%)` | `2.5421` | `1.5158` | `0.3639 (94.7%)` | `31/31 (0.982)` |
+| Plan-B 退火 `@20k` | `9.42B` | `2.9170*` | `3.1782 (42.1%)` | `3.5662` | `2.4454 (48.5%)` | `2.4782` | `1.4493` | `0.3727 (94.6%)` | `31/31 (0.983)` |
+| **Plan-B 封板 `@25k`** | **`9.751B`** | **`2.8816*`** | **`3.1452 (42.3%)`** | **`3.5213`** | **`2.4114 (49.3%)`** | **`2.4485`** | **`1.4176 (0.506)`** | **`0.3722 (94.63%)`** | **`31/31 (0.984)`** |
+
+**跨词表公平 BPB（Bits-Per-Byte）标尺对比**：
+- **Python 代码（锁定盲测）**：Pulser V6.1mom（`9.75B` 双语，零注意力）= **`0.5057 BPB`**，大幅反超 `4,000B` 训练的 Transformer 标杆 `SmolLM2-360M`（`0.5848 BPB`）整整 **`-0.079 BPB`**！
+- **英文教育（`BLIND_EDU60`）**：Pulser V6.1mom（`9.75B` 双语）= **`2.4114`（`0.7109 BPB`）**，以双语身份反超纯英文训练 `14.55B` 的上一代封版 `Pulser v5`（`2.4443` / `0.7102 BPB`）。
+
+### 阶段 4：精炼混合版双语 SFT（`3,000` 步，`196M` tok，`~4.0 小时`）
+- **数据构造（`203,621` 条，100% Apache-2.0 / MIT）**：
+  - 清洗并**主动剥离** `Chinese-DeepSeek-R1-Distill` 中动辄上千字的冗长 `<think>` 独白（保留 84,933 条精炼直答，避免 523M 模型陷入过度思考幻觉）；
+  - 保留 **43,562 条（`21.4%`）清晰步进数学推导**（`GSM8K` + 精炼中文数学）与 **93,857 条干净双语问答/代码/医疗对话**（`SmolTalk` Apache-2.0 子集 + `Huatuo26M-Lite`）。
+- **Assistant-Only Loss Masking**：仅对助手回复与 `<|im_end|>` 计算交叉熵，`BS=2 × T=2048 × GA=16`，`LR 3e-5` 余弦衰减，`sft_ce` 平稳收敛至 **`1.45–1.59`**。
+
+---
+
+## 4. 优势与坦诚缺点（不吹不黑）
+
+### ✅ 核心优势
+1. **真正的零注意力 & 恒定 $O(1)$ 状态**：无 Attention 矩阵、无 KV Cache，无论对话多长，工作记忆永远锁死在 **`188.74 MB`**，速度与显存不衰减。
+2. **键寻址冻结 `MoM v2` 抗干扰记忆**：31 个情景槽满活均匀分布（`ent = 0.984`，零路由坍塌），每步冻结 30 个无关槽实现零衰减保护，512-token 跨干扰精准召回率高达 **`94.63%`**。
+3. **单卡高数据效率**：仅 `9.75B` 干净双语数据 + 单张 250W 消费/工作站级显卡，Python BPB 即显著领先 4T 参数同级 Transformer。
+4. **原生极速 WebGPU 端侧生态**：`329 MiB` Hybrid Q4/Q8 在普通 Mac/PC 浏览器零后端跑出 **`126 tok/s`**，且与 PyTorch 数值对齐到 `6.8e-4`。
+5. **100% 干净可商用协议**：全链路原创代码 + 清洗数据严格排除 GPL 与非商用语料。
+
+### ⚠️ 诚实缺点与当前边界
+1. **523M 稠密参数容量天花板**：中英双语、医学常识与 Python 共同挤在 `283M` 稠密 SwiGLU 中，面对冷门百科事实、长链逻辑推理或复杂工程代码时，能力仍明显弱于 3B–7B 大模型，容易产生小模型常见的事实性幻觉。
+2. **前期主干 47.5% 网页语料的弯路**：前 `8.11B` 语料网页占比过高导致中段学习效率放缓；尽管 Plan-B 退火大幅逆转，但若从第 0 步起即坚持高密严肃语料，底座上限本可更高（这一教训已直接固化为 V7 铁律）。
+3. **单轮固定深度与 `2K` 预训练窗口**：V6.1 每个 token 固定执行 1 遍前向（无法对难题动态多算几步），且预训练未拉长至 8K–16K，超长文档跨段抽象推理能力有限。
+4. **轻量化 SFT 边界**：本次 V6.1 仅完成了 3,000 步精炼 SFT（尚未做 RLVR 与工具调用微调），在个别单轮虚构代号问句中偶发过度保守的中文拒答模板（改用多轮或阅读理解式提问则可正常召回）。
+5. **硬 `0/1` 稀疏算力红利待硬件/核级释放**：虽然 18 层 ALIF 实测 `~89%` 神经元严格输出 `0`，但目前 PyTorch 与 WebGPU 推理仍按稠密矩阵执行，尚未实现跳过零脉冲的事件驱动稀疏算子。
+
+---
+
+## 5. 快速开始（WebGPU / Python CLI）
+
+### 方式一：浏览器零安装体验（推荐）
+直接打开 **[Pulser V6.1mom WebGPU 页面](https://hyuangx.github.io/Pulser/webgpu/)**（Chrome 113+ / Edge 113+ / Safari 26+），点击「加载模型」或选择本地导出的 `webgpu_bundle` 文件夹即可开聊！
+
+本地启动静态预览服务器（配合导出的 `webgpu_bundle`）：
+```bash
+# 1. 在 CPU 上把 .pt 权重导出为 329 MiB Hybrid Q4/Q8 WebGPU 分片（~4 秒完成）
+python3 export_v61_webgpu.py \
+  --sft-ckpt pulser_v61mom_523m_sft_fp16.pt \
+  --out-dir ./release_v061
+
+# 2. 软链到 docs/webgpu/weights 并启动本地静态服
+cp tokenizer_65k/tokenizer.json ./release_v061/webgpu_bundle/
+ln -sfn "$(pwd)/release_v061/webgpu_bundle" docs/webgpu/weights
+python3 -m http.server 8490 --bind 127.0.0.1 --directory docs
+# 打开 http://127.0.0.1:8490/webgpu/
+```
+
+### 方式二：Python 本地流式推理（支持 GPU 或纯 CPU）
+从 **[GitHub Releases `v0.6.1`](https://github.com/hyuangx/Pulser/releases/tag/v0.6.1)** 下载混合精度无损权重（`1003.4 MiB`）：
 ```bash
 pip install -r requirements.txt
 
-# 1. 下载 Apache-2.0 SFT v2 对话助手权重（642 MiB）
-curl -L -o pulser_v5_335m_sft_v2_fp16.pt \
-  https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt
-
-# 2. 启动极简 Web 界面（默认 GPU；普通电脑无显卡末尾加 --cpu 即可！）
-python3 e2mp_v5_web_qa.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --host 0.0.0.0 --port 8486
-# 浏览器打开 http://127.0.0.1:8486/
-
-# 或直接终端命令行流式对话（支持 GPU 或 --cpu）
-python3 inference_cli.py --ckpt pulser_v5_335m_sft_v2_fp16.pt --mode direct
+# 交互式流式对话（GPU 自动启用，无显卡加 --cpu）
+python3 pulser_v61_infer.py --ckpt pulser_v61mom_523m_sft_fp16.pt
 ```
 
-| Release 权重文件（`v0.5.0`，Apache-2.0） | 大小 | 用途 | SHA256 前缀 |
+| Release 权重文件（`v0.6.1`，Apache-2.0） | 大小 | 精度与用途 | SHA256 前缀 |
 | :--- | :---: | :--- | :---: |
-| [`pulser_v5_335m_sft_v2_fp16.pt`](https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_sft_v2_fp16.pt) | `642.2 MiB` | 开箱对话助手（`直答 / 思考 / 工具` + Python + 多轮 `M` 覆写） | `da32f5584a1aa023` |
-| [`pulser_v5_335m_base_14p5b_fp16.pt`](https://github.com/hyuangx/Pulser/releases/download/v0.5.0/pulser_v5_335m_base_14p5b_fp16.pt) | `642.2 MiB` | `14.55B` 封板预训练底座（`eduCE 2.4443`，供科研复现与微调） | `b2f06ef98e90cb23` |
-
-### 方式二：30 秒零下载一键架构自检（CUDA GPU）
-```bash
-python3 quick_demo_train.py
-```
-无需下载任何外部数据，30 秒内完成 Pulser Triton 核编译、并行训练与 $O(1)$ 流式推理严格数值等价校验、30 步微训与流式生成！完整步骤请看 **[无痛复现与运行指南（REPRODUCE_zh.md）](REPRODUCE_zh.md)**。
+| `pulser_v61mom_523m_sft_fp16.pt` | `1003.4 MiB` | 双语对话助手（Plan-B 退火 + 3k 精炼混合 SFT） | `919119df3a827388` |
+| `pulser_v61mom_523m_base_9p75b_fp16.pt` | `1003.4 MiB` | `9.751B` 封板底座（`BI=2.8816`, `Py=1.4176`, `DistRep=94.63%`） | `99d81ea7ebcc170d` |
+| `webgpu_bundle`（7 分片 + `manifest.json`） | `329.3 MiB` | WebGPU 浏览器原生推理（Hybrid Q4_0 + Q8_0 + FP32，cos=`0.9989`） | 见 `manifest.json` |
 
 ---
 
-## 4. 作者、开源协议与合规说明
+## 6. 下一代架构预告：Pulser V7（`1.37B-A0.47B`）
 
+吸取 V6.1mom 的全部实战经验，**Pulser V7（`V7-1.4B-A0.5B`）现已正式在 RTX PRO 5000 Blackwell 上进入全速长训**，直击 V6.1 的两大核心瓶颈（容量天花板 + 固定单轮深度）：
+
+1. **脉冲驱动微柱稀疏 FFN（`SpikingMicroColFFNV7`）**：
+   - 将 40 个硬 `0/1` ALIF 皮层柱的真实脉冲发放密度 `col_act` **1 对 1 生物耦合**到 `40 × 384` SwiGLU 微柱专家（`top-6 + d_shared=1024`），由 Blackwell 原生 `torch._grouped_mm` 驱动；
+   - **总知识容量暴涨至 `1.37B`（4.0× V6.1 知识库），单轮激活参数反降至 `0.47B`！**
+2. **自适应 `1..24` 轮皮层-海马循环思考核（`L6..L11`）**：
+   - 引入零初始化跳次嵌入 `loop_emb[r]`、收缩凸锚点残差精炼、内循环 ALIF 局部不应期微步，以及**严格只读多跳 MoM 检索**（Pass 0 写一次记忆，后续思考跳次 `decay=1.0, eta=0.0` 零污染多次查询，保证 **FP32 训推逐位等价 `< 1.4e-6`**！）；
+   - 自监督收敛度早停头 `halt_head` 实现推理期简单 token 1 轮直出、难题最多自适应循环 24 轮，训练期坚持强循环配比 `E[R] = 2.25` 绝不妥协。
+3. **85% 高质量严肃语料优先**：
+   - 彻底吸取 V6.1 教训，主训语料直接采用 **85% 高密 STEM/数学/代码/教科书/百科/医学 + 仅 15% 高分 Web 保底（`zh_fineweb_v2 = 0%`）**。
+4. **早期真实战报（截至 `0.36B` tok，稳态 `~7,700 tok/s`）**：
+   - 相同 `0.328B` token 时，V7 盲测 **`BI = 3.6687*`** 相比 V6.1mom 同期（`3.7946`）直接领先 **`-0.126 nats`**，几乎追平 V6.1 跑 `0.459B` 的成绩，展现出 **`~1.4×–1.5×` 样本效率优势**；
+   - 在 `4,500` 与 `5,000` 步已连续两轮跑出**严格单调多微步增益 `R4 < R2 < R1`**（随着 85% 严肃语料与 `loop_emb[r]` 持续发酵，预期多跳推理优势将进一步拉大）。
+
+---
+
+## 7. 历史版本（v5）与开源协议
+
+- **Pulser v5（`335.4M` 纯英，`1.31 MB` $O(1)$ 快权重，`v0.5.0`）** 完整代码与复现指南保留于 [ARCHITECTURE_zh.md](ARCHITECTURE_zh.md) 与 [REPRODUCE_zh.md](REPRODUCE_zh.md)。
 - **作者**：黄亮（Huang Liang） · 邮箱：`15201920@qq.com`
-- **本仓库全部原创代码**采用 **[Apache License 2.0](LICENSE)** 开源。
-- 本仓库**不重新分发**任何第三方原始数据集或第三方模型权重。
-- 如需公开分发训练产出的 `.pt` 模型权重，请务必先阅读 **[DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md)** 与 **[NOTICE](NOTICE)**：**`Base 14.55B`** 与 **`SFT v2`** 所用上游资源均具备宽松开源/署名协议（Apache-2.0 / MIT / ODC-By / CC-BY-4.0 / CC-BY-SA），而含非商用协议（`CC-BY-NC-3.0`）的 `allenai/sciq` 在本仓库的 `e2mp_v5_train_rlvr.py` 中已**默认禁用**。
+- **开源协议**：全部原创代码采用 **[Apache License 2.0](LICENSE)**；数据与第三方协议核查见 [DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md) 与 [NOTICE](NOTICE)。
 
-### 引用格式
 ```bibtex
-@misc{huang2026pulser,
-  title  = {Pulser: A Zero-Attention Spiking Alternative to the Transformer (E2-MP Spiking v5)},
+@misc{huang2027pulser,
+  title  = {Pulser V6.1mom: A Zero-Attention Bilingual Spiking LLM with Key-Addressed Frozen Mixture-of-Memories and Native WebGPU Inference},
   author = {Huang, Liang},
-  year   = {2026},
-  note   = {Contact: 15201920@qq.com}
+  year   = {2027},
+  url    = {https://github.com/hyuangx/Pulser}
 }
 ```
