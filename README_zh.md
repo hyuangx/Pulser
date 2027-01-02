@@ -218,11 +218,17 @@ python3 pulser_v61_infer.py --ckpt pulser_v61mom_523m_sft_fp16.pt
 - **作者**：黄亮（Huang Liang） · 邮箱：`15201920@qq.com`
 - **开源协议**：全部原创代码采用 **[Apache License 2.0](LICENSE)**；数据与第三方协议核查见 [DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md) 与 [NOTICE](NOTICE)。
 
+### 引用格式（BibTeX / GitHub `CITATION.cff`）
+如在科研或工程项目中参考或使用了 **Pulser**（`v5`、`V6.1mom` 或 `V7`），欢迎点击仓库右侧 **“Cite this repository”** 或使用下方 BibTeX 引用（详见 [CITATION.cff](CITATION.cff)）：
+
 ```bibtex
-@misc{huang2027pulser,
-  title  = {Pulser V6.1mom: A Zero-Attention Bilingual Spiking LLM with Key-Addressed Frozen Mixture-of-Memories and Native WebGPU Inference},
-  author = {Huang, Liang},
-  year   = {2027},
-  url    = {https://github.com/hyuangx/Pulser}
+@software{huang2027pulser,
+  author  = {Huang, Liang},
+  title   = {Pulser: Zero-Attention Bilingual Spiking LLM with Key-Addressed Frozen Mixture-of-Memories and Native WebGPU Inference},
+  version = {0.6.1},
+  year    = {2027},
+  month   = jan,
+  url     = {https://github.com/hyuangx/Pulser},
+  note    = {Contact: 15201920@qq.com; Live Demo: https://hyuangx.github.io/Pulser/}
 }
 ```

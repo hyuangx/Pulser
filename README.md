@@ -167,7 +167,22 @@ python3 pulser_v61_infer.py --ckpt pulser_v61mom_523m_sft_fp16.pt
 
 ---
 
-## 7. Author & License
+## 7. Author, License & Citation
 
 - **Author**: Huang Liang (`15201920@qq.com`)
 - **License**: All original code is released under **[Apache License 2.0](LICENSE)**. See [DATA_AND_LICENSE_AUDIT.md](DATA_AND_LICENSE_AUDIT.md) and [NOTICE](NOTICE) for full dataset provenance.
+
+### Citation
+If you use **Pulser** (`v5`, `V6.1mom`, or `V7`) in your research or projects, please cite this repository (also available via GitHub's **"Cite this repository"** button / [CITATION.cff](CITATION.cff)):
+
+```bibtex
+@software{huang2027pulser,
+  author  = {Huang, Liang},
+  title   = {Pulser: Zero-Attention Bilingual Spiking LLM with Key-Addressed Frozen Mixture-of-Memories and Native WebGPU Inference},
+  version = {0.6.1},
+  year    = {2027},
+  month   = jan,
+  url     = {https://github.com/hyuangx/Pulser},
+  note    = {Contact: 15201920@qq.com; Live Demo: https://hyuangx.github.io/Pulser/}
+}
+```

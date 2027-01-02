@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Pulser: Zero-Attention Bilingual Spiking LLM with Key-Addressed Frozen Mixture-of-Memories and Native WebGPU Inference"
+message: "If you use Pulser (v5, V6.1mom, or V7) in your research or engineering projects, please cite this repository."
+type: software
+authors:
+  - family-names: "Huang"
+    given-names: "Liang"
+    email: "15201920@qq.com"
+repository-code: "https://github.com/hyuangx/Pulser"
+url: "https://hyuangx.github.io/Pulser/"
+license: "Apache-2.0"
+version: "0.6.1"
+date-released: "2027-01-02"
+keywords:
+  - "spiking neural network"
+  - "zero-attention"
+  - "ALIF"
+  - "fast-weight memory"
+  - "delta-rule"
+  - "mixture-of-memories"
+  - "WebGPU"
+  - "large language model"
